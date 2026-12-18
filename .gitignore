@@ -1,0 +1,46 @@
+# Dependencies and build output
+node_modules/
+/frontend/dist/
+dist-ssr/
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local runtime data (recreated automatically by the backend)
+/backend/data/*.db*
+/backend/covers/*
+!/backend/covers/.gitkeep
+
+# Environment files and OS/editor noise
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Desktop-native Electron packaging (kept locally only, never tracked)
+/electron/
+/release/
+/build/
+*.AppImage
+*.deb
+*.exe
+*.dmg
+install-desktop-entry.sh
+
+# Local-only files outside the Web SPA scope
+/design/
+/handoff.md
+/AGENTS.md
+/DECISIONS.md
+/opencode.json
+/package.json
+/pnpm-lock.yaml
+/pnpm-workspace.yaml
+/.opencode/

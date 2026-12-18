@@ -1,0 +1,121 @@
+name: Web SPA CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-build-spa:
+    name: Test & build Web SPA
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            backend/package.json
+            frontend/package.json
+
+      - name: Install backend dependencies
+        run: npm --prefix backend install --no-audit --no-fund
+
+      - name: Backend syntax check
+        run: node --check backend/server.js
+
+      - name: Backend API health & SQLite schema smoke test
+        run: npm --prefix backend test
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend install --no-audit --no-fund
+
+      - name: Lint frontend
+        run: npm --prefix frontend run lint
+
+      - name: Compute SPA base path
+        id: base-path
+        env:
+          VITE_BASE_PATH_OVERRIDE: ${{ vars.VITE_BASE_PATH }}
+        run: |
+          if [ -n "$VITE_BASE_PATH_OVERRIDE" ]; then
+            base="$VITE_BASE_PATH_OVERRIDE"
+          else
+            repo="${GITHUB_REPOSITORY#*/}"
+            owner="${GITHUB_REPOSITORY%/*}"
+            if [ "$repo" = "${owner}.github.io" ]; then
+              base="/"
+            else
+              base="/${repo}/"
+            fi
+          fi
+          echo "base=$base" >> "$GITHUB_OUTPUT"
+          echo "Using Vite base path: $base"
+
+      - name: Build production SPA
+        env:
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
+        run: npm --prefix frontend run build -- --base="${{ steps.base-path.outputs.base }}"
+
+      - name: Add SPA fallback routing
+        run: |
+          cp frontend/dist/index.html frontend/dist/404.html
+          printf '/*    /index.html   200\n' > frontend/dist/_redirects
+
+      - name: Upload SPA build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-spa-dist
+          path: frontend/dist
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy-pages:
+    name: Deploy SPA to GitHub Pages
+    needs: test-and-build-spa
+    if: >-
+      vars.ENABLE_PAGES == 'true' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - name: Download SPA build artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: web-spa-dist
+          path: frontend/dist
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

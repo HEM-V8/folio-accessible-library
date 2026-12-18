@@ -1,0 +1,530 @@
+# API & IPC Reference
+
+> Backend contracts are implemented in `backend/server.js`, `backend/routes/books.js`, `backend/routes/scan.js`, and `backend/routes/shelves.js`. The IPC contract is implemented in `electron/main.js` and `electron/preload.js`.
+
+## Backend REST API
+
+### Base URL and Transport
+
+| Mode | Base URL |
+| :--- | :--- |
+| Electron dev / packaged | `http://127.0.0.1:<ephemeral-port>` (port assigned by `startServer(0)`) |
+| Standalone backend | `http://127.0.0.1:5000` (or `PORT` when set) |
+| Frontend Vite dev | `VITE_API_ORIGIN` or `http://127.0.0.1:5000` |
+
+- All API routes are mounted under `/api`.
+- Requests and responses are JSON unless noted; the body limit is `1mb` (`express.json({ limit: '1mb' })`).
+- The server binds only to `127.0.0.1` and enables `cors()` for all origins. There is no authentication; do not expose the port beyond the local machine.
+- Covers are served statically from `COVERS_DIR` at `/covers/*` with `Cache-Control: max-age=86400` (1 day).
+- When `frontend/dist/index.html` exists, built frontend assets are served from `/` with a 1-hour cache, and GET/HEAD routes that are not `/api/*` or `/covers/*` fall back to `index.html` (SPA routing). If the frontend build is missing, `GET /` returns:
+  ```json
+  { "service": "folio-backend", "status": "ok", "api": "/api/health", "frontendBuild": "missing" }
+  ```
+
+### Common Response Shapes
+
+#### Book object
+
+Returned by `GET /api/books`, `GET /api/books/:id`:
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| `id` | number | `books.id` |
+| `title` | string | `books.title` |
+| `author` | string | Authors joined with `" \| "`; empty string if none |
+| `authors` | string[] | Split author names |
+| `language` | `"ar" \| "fr" \| "en"` | `books.language` |
+| `format` | string | Stored format (`EPUB`, `PDF`, `MOBI`, `AZW3` in schema) |
+| `cover` | string | `cover_path` or `/covers/placeholder.svg` |
+| `year` | number \| null | `published_year` |
+| `fileSize` | string | Human-readable (`B`, `KB`, `MB`, `GB`) |
+| `fileSizeBytes` | number | Raw byte size |
+| `isbn` | string | `isbn` or `""` |
+| `description` | string | `description` or `""` |
+| `shelfId` | number \| null | Current shelf ID or `null` |
+| `pages` | number | `page_count` when positive, otherwise `280` |
+| `currentPage` | number | Derived from `progress` and page count, clamped to `1..pages` |
+| `progress` | number | `reading_progress`, clamped to `0..100` |
+| `addedAt` | string | SQLite `datetime('now')` timestamp |
+| `tags` | string[] | Empty in list results; populated and sorted by name in `GET /api/books/:id` |
+
+#### Shelf object
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| `id` | number | `shelves.id` |
+| `name` | string | Shelf name |
+| `direction` | `"rtl" \| "ltr"` | Shelf direction |
+| `colorTheme` | string | Mapped from `color_theme` |
+| `bookCount` | number | Count of `shelf_books` rows for the shelf |
+
+#### Error responses
+
+| Situation | Status | Body |
+| :--- | :--- | :--- |
+| Malformed JSON body | `400` | `{ "error": "Invalid JSON body" }` |
+| Unknown `/api/*` route | `404` | `{ "error": "Endpoint not found" }` |
+| Unhandled route (no SPA build) | `404` | Plain text `Not found` |
+| Global error handler | `500` | `{ "error": "<message>" }` |
+
+Validation errors and not-found errors use endpoint-specific JSON such as `{ "error": "..." }`; see each endpoint below.
+
+### Endpoint Summary
+
+| Method | Path | Purpose |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Health check and total counts |
+| `GET` | `/api/books` | List/filter/full-text search books |
+| `GET` | `/api/books/:id` | Get one book with tags |
+| `GET` | `/api/books/:id/content` | Extract reader chapters from the source file |
+| `PATCH` | `/api/books/:id/progress` | Update reading progress percentage |
+| `POST` | `/api/scan` | Register watched folders, scan them, refresh watcher |
+| `GET` | `/api/shelves` | List shelves with book counts |
+| `POST` | `/api/shelves` | Create a shelf |
+| `PUT` | `/api/shelves/:shelfId/move` | Move a book to a shelf (with optional position) |
+| `GET` | `/covers/:file` | Static cover images |
+
+---
+
+### `GET /api/health`
+
+Returns service status and total row counts. Used for quick diagnostics; not called by the frontend context loader.
+
+**Request:** no parameters.
+
+**Response `200`:**
+
+```json
+{
+  "status": "ok",
+  "books": 14,
+  "shelves": 3
+}
+```
+
+---
+
+### `GET /api/books`
+
+Lists all matching books. When `q` produces FTS tokens, results are ranked with BM25; otherwise results are sorted newest-first.
+
+**Query parameters:**
+
+| Name | Type | Default | Behavior |
+| :--- | :--- | :--- | :--- |
+| `lang` | string | `ALL` | Case-insensitive match for `ar`, `fr`, or `en`; any other value (including `ALL`) disables the language filter. |
+| `q` | string | `""` | Trimmed search text. Characters `" ' { } ( ) [ ] : ^ *` are replaced with spaces, tokens are split on whitespace, and each token becomes `"token"*` joined by `AND` (for example `left dark` → `"left"* AND "dark"*`). Searches indexed `title` and `authors` only. Empty/sanitized-to-empty queries use the non-FTS listing. |
+
+Ordering: FTS queries use `bm25(books_fts) ASC, added_at DESC`; non-FTS queries use `added_at DESC, id DESC`. There is no pagination; all matches are returned.
+
+**Example request:**
+
+```http
+GET /api/books?lang=en&q=dark
+```
+
+**Response `200`:**
+
+```json
+{
+  "books": [
+    {
+      "id": 1,
+      "title": "The Left Hand of Darkness",
+      "author": "Ursula K. Le Guin",
+      "authors": ["Ursula K. Le Guin"],
+      "language": "en",
+      "format": "EPUB",
+      "cover": "/covers/a1b2c3d4.svg",
+      "year": 1969,
+      "fileSize": "2.4 MB",
+      "fileSizeBytes": 2516582,
+      "isbn": "978-0-441-47812-5",
+      "description": "A lone human envoy is sent to the icy planet Gethen...",
+      "shelfId": 2,
+      "pages": 24,
+      "currentPage": 10,
+      "progress": 42,
+      "addedAt": "2026-12-18 09:15:00",
+      "tags": []
+    }
+  ],
+  "total": 1
+}
+```
+
+> `tags` is always `[]` for list results; call `GET /api/books/:id` to retrieve tags.
+
+---
+
+### `GET /api/books/:id`
+
+Returns one book, including its tags sorted alphabetically.
+
+**Path parameter:** `id` must be a positive integer.
+
+**Responses:**
+
+- `400` `{ "error": "Invalid book id" }` — non-integer or `<= 0`.
+- `404` `{ "error": "Book not found" }` — ID not present.
+- `200` — Book object with populated `tags`.
+
+**Example response `200`:**
+
+```json
+{
+  "id": 1,
+  "title": "The Left Hand of Darkness",
+  "author": "Ursula K. Le Guin",
+  "authors": ["Ursula K. Le Guin"],
+  "language": "en",
+  "format": "EPUB",
+  "cover": "/covers/a1b2c3d4.svg",
+  "year": 1969,
+  "fileSize": "2.4 MB",
+  "fileSizeBytes": 2516582,
+  "isbn": "978-0-441-47812-5",
+  "description": "A lone human envoy is sent to the icy planet Gethen...",
+  "shelfId": 2,
+  "pages": 24,
+  "currentPage": 10,
+  "progress": 42,
+  "addedAt": "2026-12-18 09:15:00",
+  "tags": ["Fiction", "Science Fiction"]
+}
+```
+
+---
+
+### `GET /api/books/:id/content`
+
+Extracts reader content from the original file at `books.file_path` using the stored format.
+
+**Path parameter:** `id` must be a positive integer.
+
+**Extraction behavior:**
+
+| Format | Behavior |
+| :--- | :--- |
+| `EPUB` | Iterates `epub.flow`, reads each chapter with `getChapter`, converts HTML to plain text, skips empty/unreadable chapters. Returns `chapters` with `id` = flow item ID, `title` = flow title or `Chapter N`, and sequential `index` starting at `1`. `totalPages` = number of returned chapters. |
+| `PDF` | Extracts text per page with `pdf-parse`. If page array is empty, splits `result.text` on form feeds; if a single page text is longer than 3500 characters, splits it into paragraph-aware chunks of roughly 3000 characters. Each page becomes a chapter with `id: "page-N"`, `title: "Page N"`, `index: N`. `totalPages` = number of chapters. |
+| `MOBI` / `AZW3` (or other) | No content extractor is implemented; returns `totalPages: 0, chapters: []` with `200`. |
+
+**Responses:**
+
+- `400` `{ "error": "Invalid book id" }`
+- `404` `{ "error": "Book not found" }`
+- `422` `{ "error": "Unable to extract book content", "details": "<parser message>" }` — missing/unreadable/corrupt source file or parser failure.
+- `200`:
+
+```json
+{
+  "bookId": 1,
+  "title": "The Left Hand of Darkness",
+  "language": "en",
+  "format": "EPUB",
+  "totalPages": 2,
+  "chapters": [
+    {
+      "index": 1,
+      "id": "chapter-1",
+      "title": "Chapter 1: A Parade in Erhenrang",
+      "text": "I shall make my report as if I stood on the threshold..."
+    },
+    {
+      "index": 2,
+      "id": "chapter-2",
+      "title": "Chapter 2",
+      "text": "The next chapter text..."
+    }
+  ]
+}
+```
+
+For a PDF, `id` values are `page-1`, `page-2`, etc., and titles are `Page 1`, `Page 2`, etc. The frontend falls back to preview text when `chapters` is empty or the request fails.
+
+---
+
+### `PATCH /api/books/:id/progress`
+
+Sets reading progress. Values outside `0..100` are clamped rather than rejected; non-finite/non-numeric values are rejected.
+
+**Path parameter:** `id` positive integer.
+
+**Request body:**
+
+```json
+{ "progress": 42.5 }
+```
+
+**Responses:**
+
+- `400` `{ "error": "Invalid book id" }`
+- `400` `{ "error": "progress must be a number between 0 and 100" }` — `Number(req.body?.progress)` is not finite.
+- `404` `{ "error": "Book not found" }`
+- `200`:
+
+```json
+{ "success": true, "bookId": 1, "progress": 42.5 }
+```
+
+---
+
+### `POST /api/scan`
+
+Registers folders in `watched_folders`, scans them synchronously, marks them scanned, and refreshes the chokidar watcher. The response is returned after scanning completes; there is no streaming progress.
+
+**Request body:**
+
+| Field | Type | Required | Behavior |
+| :--- | :--- | :--- | :--- |
+| `folders` | string[] | Yes | Must be a non-empty array; entries must be non-empty strings. Each is trimmed and passed through `path.resolve`, then deduplicated. Invalid entries are dropped; if none remain, `400`. |
+
+**Example request:**
+
+```json
+{ "folders": ["/home/user/Documents/Books", "/home/user/Downloads/Reading"] }
+```
+
+**Scan summary fields:**
+
+| Field | Type | Notes |
+| :--- | :--- | :--- |
+| `success` | boolean | Always `true` on `200`. |
+| `scanned` | number | Supported files successfully statted and hashed for indexing (per `scanner.js`). |
+| `added` | number | New books inserted. |
+| `duplicatesSkipped` | number | Files skipped because `file_hash`/`file_path` already exists or a constraint race was detected. |
+| `errors` | string[] | Human-readable errors for missing folders, unreadable folders/files, hash failures, or insert failures. |
+| `folders` | object[] | Per-folder summary: `{ "folder": "<resolved path>", "files": <count> }`; failures also include `"error": "not found"`, `"not a directory"`, or a read-error message and `files: 0`. |
+
+**Response `200`:**
+
+```json
+{
+  "success": true,
+  "scanned": 12,
+  "added": 4,
+  "duplicatesSkipped": 2,
+  "errors": [],
+  "folders": [
+    { "folder": "/home/user/Documents/Books", "files": 10 },
+    { "folder": "/home/user/Downloads/Reading", "files": 2 }
+  ]
+}
+```
+
+**Error example `200` (folder missing):**
+
+```json
+{
+  "success": true,
+  "scanned": 0,
+  "added": 0,
+  "duplicatesSkipped": 0,
+  "errors": ["Folder not found: /home/user/Missing"],
+  "folders": [
+    { "folder": "/home/user/Missing", "files": 0, "error": "not found" }
+  ]
+}
+```
+
+**Responses:**
+
+- `400` `{ "error": "folders must be a non-empty array of paths" }`
+- `400` `{ "error": "folders must contain at least one valid path" }`
+- `200` scan summary above.
+
+Supported extensions are derived from `FORMAT_BY_EXTENSION` in `metadataParser.js`: `.epub`, `.pdf`, `.mobi`, `.azw3`. Dotfiles and dot-directories are skipped. The original files are never modified or deleted.
+
+---
+
+### `GET /api/shelves`
+
+Returns all shelves ordered by `id ASC`, each with a live count of books on that shelf.
+
+**Response `200`:**
+
+```json
+{
+  "shelves": [
+    {
+      "id": 1,
+      "name": "الروايات العربية",
+      "direction": "rtl",
+      "colorTheme": "teal",
+      "bookCount": 9
+    },
+    {
+      "id": 2,
+      "name": "Sciences & Tech",
+      "direction": "ltr",
+      "colorTheme": "blue",
+      "bookCount": 2
+    }
+  ]
+}
+```
+
+---
+
+### `POST /api/shelves`
+
+Creates a shelf.
+
+**Request body:**
+
+| Field | Type | Required | Behavior |
+| :--- | :--- | :--- | :--- |
+| `name` | string | Yes | Must be a string with non-whitespace content. Stored trimmed and truncated to 80 characters. Unique. |
+| `direction` | `"rtl" \| "ltr"` | No | Used only if exactly `rtl` or `ltr`; otherwise inferred: Arabic-script characters (`\u0600-\u06FF`) in the name → `rtl`, else `ltr`. |
+| `colorTheme` | string | No | Trimmed; defaults to `"blue"` if missing/empty; truncated to 40 characters. |
+
+**Example request:**
+
+```json
+{ "name": "روايات عربية", "colorTheme": "teal" }
+```
+
+**Response `201`:**
+
+```json
+{
+  "shelf": {
+    "id": 4,
+    "name": "روايات عربية",
+    "direction": "rtl",
+    "colorTheme": "teal",
+    "bookCount": 0
+  }
+}
+```
+
+**Responses:**
+
+- `400` `{ "error": "Shelf name is required" }`
+- `409` `{ "error": "A shelf with this name already exists" }` — any `SQLITE_CONSTRAINT*` error on insert.
+- `201` as above.
+
+---
+
+### `PUT /api/shelves/:shelfId/move`
+
+Moves a book to a shelf. A book belongs to at most one shelf: the transaction deletes all existing `shelf_books` rows for the book before inserting the target row.
+
+**Path parameter:** `shelfId` positive integer.
+
+**Request body:**
+
+| Field | Type | Required | Behavior |
+| :--- | :--- | :--- | :--- |
+| `bookId` | number | Yes | Positive integer; book must exist. |
+| `position` | number | No | If supplied and `Number.isFinite(Number(position))`, stored as `Math.max(0, Math.trunc(Number(position)))`. Otherwise auto-appended as `MAX(position) + 1` on the target shelf (or `0` when empty). |
+
+**Example request:**
+
+```json
+{ "bookId": 1, "position": 3 }
+```
+
+**Response `200`:**
+
+```json
+{ "success": true, "shelfId": 2, "bookId": 1, "position": 3 }
+```
+
+**Responses:**
+
+- `400` `{ "error": "Valid shelfId and bookId are required" }` — non-integer or non-positive either ID.
+- `404` `{ "error": "Shelf not found" }`
+- `404` `{ "error": "Book not found" }`
+- `200` as above.
+
+Positions are not compacted or unique; moving away leaves gaps; moving the same book to the same shelf with no `position` deletes and re-appends it. There is no batch reorder endpoint. See `docs/02-DATABASE-SCHEMA.md#shelf-ordering-shelf_booksposition` for the full semantics.
+
+---
+
+### Static Files and SPA Fallback
+
+| Route | Behavior |
+| :--- | :--- |
+| `GET /covers/:file` | Serves files from `COVERS_DIR` with a 1-day cache. Missing files fall through to the 404 handling. |
+| `GET /` or `GET /<spa-route>` | If `frontend/dist/index.html` exists, returns static assets with a 1-hour cache and serves `index.html` for non-API/non-cover GET/HEAD routes. This is what lets the React Router routes (`/shelves`, `/book/:id`, etc.) reload in Electron or a browser. |
+| `GET /` when no build exists | Returns the `{ "service": "folio-backend", ... }` JSON shown above. |
+| Unknown `/api/*` | `404` `{ "error": "Endpoint not found" }` |
+| Any other unmatched route | `404` plain text `Not found` |
+
+## Electron IPC Contract (`window.electronAPI`)
+
+### Exposed Surface
+
+`electron/preload.js` exposes a single method through `contextBridge.exposeInMainWorld('electronAPI', ...)`:
+
+```js
+window.electronAPI = {
+  selectFolders: () => Promise<string[]>
+}
+```
+
+### Channel Table
+
+| Channel | Pattern | Exposed As | Request | Response |
+| :--- | :--- | :--- | :--- | :--- |
+| `dialog:openDirectory` | `ipcRenderer.invoke` → `ipcMain.handle` | `window.electronAPI.selectFolders()` | No arguments | `Promise<string[]>` — absolute selected directory paths, or `[]` if canceled |
+
+**Main-process handler details (`electron/main.js`):**
+
+- Parent window is derived with `BrowserWindow.fromWebContents(event.sender)` when available.
+- Calls `dialog.showOpenDialog(parentWindow, options)` with:
+  - `title: 'اختيار مجلدات الكتب'`
+  - `buttonLabel: 'اختيار المجلد'`
+  - `defaultPath: app.getPath('documents')`
+  - `properties: ['openDirectory', 'multiSelections']`
+- Returns `result.canceled ? [] : result.filePaths`.
+
+```mermaid
+sequenceDiagram
+    participant UI as ScanFoldersModal
+    participant Bridge as preload.js
+    participant Main as main.js
+    participant OS as OS Dialog
+
+    UI->>Bridge: window.electronAPI.selectFolders()
+    Bridge->>Main: ipcRenderer.invoke('dialog:openDirectory')
+    Main->>OS: dialog.showOpenDialog(parent, options)
+    OS-->>Main: { canceled, filePaths }
+    Main-->>Bridge: [] or filePaths
+    Bridge-->>UI: Promise<string[]>
+```
+
+**Renderer usage (`frontend/src/screens/scan-folders-modal/ScanFoldersModal.jsx`):**
+
+```js
+const hasNativeFolderPicker = Boolean(
+  typeof window !== 'undefined' && window.electronAPI?.selectFolders,
+)
+
+if (hasNativeFolderPicker) {
+  const folders = await window.electronAPI.selectFolders()
+  if (Array.isArray(folders) && folders.length > 0) {
+    mergeFolders(folders)
+  }
+}
+```
+
+In a plain browser (Vite dev or standalone backend without Electron), `window.electronAPI` is undefined and the modal shows the manual path-entry form instead. The folder picker returns paths only; it does not itself start a scan. Selected paths are appended to the modal list and only sent to `POST /api/scan` when the user activates **بدء الفحص**.
+
+### Security Boundaries
+
+- **Renderer isolation:** the `BrowserWindow` is created with `contextIsolation: true`, `nodeIntegration: false`, and `sandbox: true`. Renderer code has no direct access to Node.js, `ipcRenderer`, the filesystem, or shell APIs.
+- **Minimal preload:** `electron/preload.js` imports only `contextBridge` and `ipcRenderer`, and exposes only `selectFolders`. Raw `ipcRenderer`, arbitrary `send`/`invoke`, and event subscriptions are not exposed.
+- **Single narrow IPC channel:** `dialog:openDirectory` is the only `ipcMain.handle` registration. It accepts no arguments from the renderer, opens an OS directory picker constrained to `openDirectory` + `multiSelections`, and returns string paths only. It cannot read file contents or write files.
+- **No new windows:** `mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))` blocks renderer-initiated popups/new BrowserWindows.
+- **Loopback network boundary:** Express listens on `127.0.0.1` with an ephemeral port in Electron; the renderer loads the SPA from that same origin. CORS is permissive, and there is no API authentication, so the local server must not be exposed on a public interface. Backend routes accept filesystem paths only from the local renderer/user.
+- **External resource notes:** `frontend/index.html` loads Google Fonts and Material Symbols over HTTPS; mock/Book cover URLs can reference external HTTPS images in development/mock data. No Content-Security-Policy is currently set in `index.html`; if the app is hardened further, CSP and removing remote mock image URLs are the natural next steps.
+
+### Adding IPC Channels (Guidelines)
+
+1. Register a narrowly named `ipcMain.handle('namespace:action', ...)` in `electron/main.js`; validate all arguments and return JSON-serializable values.
+2. Expose a purpose-specific function in `electron/preload.js` through `contextBridge`; never expose `ipcRenderer` itself.
+3. Call it from the renderer only after feature-detecting `window.electronAPI?.<method>` so the browser fallback still works.
+4. Keep filesystem writes/reads in the main process or backend, not in renderer code, and document the new channel in this file.
