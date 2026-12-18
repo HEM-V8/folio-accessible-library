@@ -22,6 +22,8 @@ const REQUIRED_TABLES = [
   'books_fts',
 ]
 
+let exitCode = 0
+
 try {
   const tables = db
     .prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')")
@@ -63,7 +65,23 @@ try {
   console.log(
     `Smoke test passed: API healthy on port ${port}; SQLite schema and FTS5 verified at ${DB_PATH}`,
   )
+} catch (error) {
+  console.error(error)
+  exitCode = 1
 } finally {
-  await stopServer()
+  try {
+    await stopServer()
+  } catch (error) {
+    console.error(`Failed to stop server cleanly: ${error.message}`)
+    exitCode = 1
+  }
+  try {
+    if (db.open) db.close()
+  } catch (error) {
+    console.error(`Failed to close database cleanly: ${error.message}`)
+    exitCode = 1
+  }
   fs.rmSync(tempRoot, { recursive: true, force: true })
 }
+
+process.exit(exitCode)
