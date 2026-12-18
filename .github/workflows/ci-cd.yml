@@ -22,10 +22,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Node.js 20
+      - name: Set up Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install and compile backend native dependencies from source
         run: |
@@ -34,7 +34,7 @@ jobs:
             sudo apt-get install -y build-essential python3
           fi
           rm -rf backend/node_modules
-          npm --prefix backend install --build-from-source --no-audit --no-fund
+          npm --prefix backend ci --no-audit --no-fund
           npm --prefix backend explore better-sqlite3 -- npm run build-release
 
       - name: Backend syntax check
