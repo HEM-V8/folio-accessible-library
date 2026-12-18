@@ -1,7 +1,20 @@
 import fsp from 'node:fs/promises'
 import path from 'node:path'
-import { EPub } from 'epub2'
-import { PDFParse } from 'pdf-parse'
+
+let epubModulePromise = null
+let pdfParseModulePromise = null
+
+async function loadEPub() {
+  epubModulePromise ??= import('epub2')
+  const { EPub } = await epubModulePromise
+  return EPub
+}
+
+async function loadPDFParse() {
+  pdfParseModulePromise ??= import('pdf-parse')
+  const { PDFParse } = await pdfParseModulePromise
+  return PDFParse
+}
 
 export const FORMAT_BY_EXTENSION = {
   '.epub': 'EPUB',
@@ -276,6 +289,7 @@ function findEpubCoverId(epub) {
 }
 
 async function parseEpub(filePath, { fileHash, coversDir }) {
+  const EPub = await loadEPub()
   const epub = await EPub.createAsync(filePath)
   const meta = epub.metadata || {}
   const fallback = filenameMetadata(filePath)
@@ -341,6 +355,7 @@ async function parsePdf(filePath, { fileHash, coversDir }) {
   let coverPath = null
 
   try {
+    const PDFParse = await loadPDFParse()
     const buffer = await fsp.readFile(filePath)
     const parser = new PDFParse({ data: buffer })
     try {
@@ -487,6 +502,7 @@ function splitLongText(text, chunkSize) {
 
 export async function extractBookContent(filePath, format = formatFromPath(filePath)) {
   if (format === 'EPUB') {
+    const EPub = await loadEPub()
     const epub = await EPub.createAsync(filePath)
     const flow = Array.isArray(epub.flow) ? epub.flow : []
     const chapters = []
@@ -509,6 +525,7 @@ export async function extractBookContent(filePath, format = formatFromPath(fileP
   }
 
   if (format === 'PDF') {
+    const PDFParse = await loadPDFParse()
     const buffer = await fsp.readFile(filePath)
     const parser = new PDFParse({ data: buffer })
     try {

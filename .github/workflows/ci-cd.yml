@@ -26,27 +26,22 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: npm
-          cache-dependency-path: |
-            backend/package.json
-            frontend/package.json
 
-      - name: Install backend dependencies
-        run: npm --prefix backend install --no-audit --no-fund
-
-      - name: Rebuild better-sqlite3 for CI runner Node ABI
+      - name: Install and compile backend native dependencies from source
         run: |
-          if ! command -v gcc >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
+          if ! command -v gcc >/dev/null 2>&1 || ! command -v g++ >/dev/null 2>&1 || ! command -v make >/dev/null 2>&1 || ! command -v python3 >/dev/null 2>&1; then
             sudo apt-get update
             sudo apt-get install -y build-essential python3
           fi
-          npm --prefix backend rebuild better-sqlite3
+          rm -rf backend/node_modules
+          npm --prefix backend install --build-from-source --no-audit --no-fund
+          npm --prefix backend explore better-sqlite3 -- npm run build-release
 
       - name: Backend syntax check
         run: node --check backend/server.js
 
       - name: Backend API health & SQLite schema smoke test
-        run: npm --prefix backend test
+        run: node --report-on-fatalerror backend/scripts/smoke-test.js
 
       - name: Install frontend dependencies
         run: npm --prefix frontend install --no-audit --no-fund
