@@ -5,6 +5,7 @@ import {
   fetchBooks,
   fetchShelves,
   moveBookToShelf as apiMoveBookToShelf,
+  updateProgress as apiUpdateProgress,
 } from '../services/api'
 
 const LibraryContext = createContext(null)
@@ -80,6 +81,30 @@ export function LibraryProvider({ children }) {
     [books],
   )
 
+  const updateBookProgress = useCallback(
+    async (bookId, { progress, currentPage, lastLocation } = {}) => {
+      const clamped = Math.min(100, Math.max(0, Number(progress) || 0))
+      setBooks((prev) =>
+        prev.map((book) =>
+          String(book.id) === String(bookId)
+            ? {
+                ...book,
+                progress: clamped,
+                currentPage: Number(currentPage) > 0 ? currentPage : book.currentPage,
+                lastLocation: lastLocation ?? book.lastLocation ?? null,
+              }
+            : book,
+        ),
+      )
+      try {
+        await apiUpdateProgress(bookId, clamped, lastLocation ?? null)
+      } catch {
+        /* offline-first: local state already updated */
+      }
+    },
+    [],
+  )
+
   const moveBookToShelf = useCallback(async (bookId, shelfId) => {
     const shelf = shelves.find((item) => String(item.id) === String(shelfId))
     setBooks((prev) =>
@@ -132,6 +157,7 @@ export function LibraryProvider({ children }) {
       openMoveModal,
       closeMoveModal,
       moveBookToShelf,
+      updateBookProgress,
       addShelf,
       announcement,
       announce,
@@ -154,6 +180,7 @@ export function LibraryProvider({ children }) {
       openMoveModal,
       closeMoveModal,
       moveBookToShelf,
+      updateBookProgress,
       addShelf,
       announcement,
       announce,

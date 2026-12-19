@@ -19,7 +19,11 @@ const hasFrontendBuild = fs.existsSync(FRONTEND_INDEX)
 
 const app = express()
 
-app.use(cors())
+app.use(
+  cors({
+    exposedHeaders: ['Accept-Ranges', 'Content-Range', 'Content-Length'],
+  }),
+)
 app.use(express.json({ limit: '1mb' }))
 app.use('/covers', express.static(COVERS_DIR, { maxAge: '1d' }))
 

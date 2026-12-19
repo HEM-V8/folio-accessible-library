@@ -37,6 +37,15 @@ db.pragma('busy_timeout = 5000')
 const schemaPath = path.join(__dirname, 'schema.sql')
 db.exec(fs.readFileSync(schemaPath, 'utf8'))
 
+function ensureColumn(table, column, definition) {
+  const columns = db.prepare(`PRAGMA table_info(${table})`).all()
+  if (!columns.some((entry) => entry.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`)
+  }
+}
+
+ensureColumn('books', 'last_location', 'TEXT')
+
 export const DEFAULT_SHELVES = [
   { name: 'الروايات العربية', direction: 'rtl', colorTheme: 'teal' },
   { name: 'Sciences & Tech', direction: 'ltr', colorTheme: 'blue' },

@@ -45,6 +45,9 @@ export default function BookDetails() {
 
   const isArabic = book.language === 'ar'
   const formatLabel = book.format === 'EPUB' ? 'EPUB (نص قابل لإعادة التدفق)' : 'PDF (تنسيق ثابت)'
+  const progress = Math.min(100, Math.max(0, Number(book.progress) || 0))
+  const currentPage = Number(book.currentPage) > 0 ? Number(book.currentPage) : 1
+  const totalPages = Number(book.pages) > 0 ? Number(book.pages) : 1
 
   function toggleReadAloud() {
     if (!('speechSynthesis' in window)) {
@@ -159,6 +162,38 @@ export default function BookDetails() {
               {book.description}
             </p>
 
+            <section
+              aria-label={`تقدم قراءة كتاب ${book.title}`}
+              className="bg-surface rounded-lg border-2 border-surface-container-high p-gutter-lg flex flex-col gap-gutter-sm"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div className="flex flex-col gap-gutter-xs">
+                  <span className="font-label text-label-md text-on-surface-muted">تقدم القراءة</span>
+                  <span className="font-title text-title-md text-on-surface tabular-nums">
+                    {progress > 0
+                      ? `آخر موضع: الصفحة ${currentPage} من ${totalPages}`
+                      : 'لم تبدأ القراءة بعد'}
+                  </span>
+                </div>
+                <span className="font-mono text-mono-badge text-on-surface tabular-nums" dir="ltr">
+                  {Math.round(progress)}%
+                </span>
+              </div>
+              <div
+                role="progressbar"
+                aria-label="نسبة تقدم القراءة"
+                aria-valuenow={Math.round(progress)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                className="w-full h-5 bg-surface-container border-2 border-outline-strong rounded-full overflow-hidden p-0.5"
+              >
+                <div
+                  className="h-full bg-primary rounded-full transition-[width] duration-state-change ease-state-change"
+                  style={{ width: `${progress}%` }}
+                />
+              </div>
+            </section>
+
             {statusMessage ? (
               <div
                 role="status"
@@ -181,7 +216,7 @@ export default function BookDetails() {
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
                   menu_book
                 </span>
-                اقرأ الآن
+                {progress > 0 ? 'متابعة القراءة' : 'اقرأ الآن'}
               </button>
 
               <button

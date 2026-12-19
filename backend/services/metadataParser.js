@@ -1,3 +1,4 @@
+import crypto from 'node:crypto'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 
@@ -266,6 +267,169 @@ function epubCallback(epub, method, id) {
   })
 }
 
+const EPUB_IMAGE_EXT_RE = /\.(jpe?g|png|gif|webp|svg|bmp|avif)$/i
+
+function safeDecodeUri(value) {
+  try {
+    return decodeURIComponent(value)
+  } catch {
+    return value
+  }
+}
+
+function normalizeEpubHref(href) {
+  return safeDecodeUri(String(href || ''))
+    .replace(/\\/g, '/')
+    .replace(/^\.\//, '')
+    .replace(/^\/+/, '')
+    .toLowerCase()
+}
+
+function buildEpubImageIndex(epub) {
+  const byHref = new Map()
+  const byBasename = new Map()
+  for (const [id, item] of Object.entries(epub.manifest || {})) {
+    if (!item) continue
+    const mimeType = String(item['media-type'] || item.mediaType || '').toLowerCase()
+    const href = normalizeEpubHref(item.href)
+    if (!href) continue
+    const isImage = mimeType.startsWith('image/') || EPUB_IMAGE_EXT_RE.test(href)
+    if (!isImage) continue
+    const entry = { id, href, mimeType }
+    byHref.set(href, entry)
+    const base = path.posix.basename(href)
+    if (!byBasename.has(base)) byBasename.set(base, [])
+    byBasename.get(base).push(entry)
+  }
+  return { byHref, byBasename }
+}
+
+function resolveEpubImageEntry(src, baseDir, index) {
+  const clean = safeDecodeUri(String(src || '').split('#')[0].split('?')[0])
+    .trim()
+    .replace(/\\/g, '/')
+  if (!clean) return null
+  const candidates = []
+  if (clean.startsWith('/images/')) candidates.push(clean.slice('/images/'.length))
+  if (clean.startsWith('/links/')) candidates.push(clean.slice('/links/'.length))
+  if (clean.startsWith('/')) candidates.push(clean.slice(1))
+  candidates.push(path.posix.join(baseDir || '.', clean))
+  candidates.push(clean)
+  for (const candidate of candidates) {
+    const found = index.byHref.get(normalizeEpubHref(candidate))
+    if (found) return found
+  }
+  const base = path.posix.basename(clean).toLowerCase()
+  const matches = index.byBasename.get(base)
+  if (matches && matches.length === 1) return matches[0]
+  return null
+}
+
+async function ensureEpubImageAsset({ epub, entry, bookId, coversDir, assetCache }) {
+  if (assetCache.has(entry.id)) return assetCache.get(entry.id)
+  try {
+    const { data, mimeType } = await epubCallback(epub, 'getImage', entry.id)
+    const buffer = Buffer.isBuffer(data) ? data : Buffer.from(data || '')
+    if (!buffer.length) throw new Error('Empty image data')
+    const normalizedMime = String(mimeType || entry.mimeType || '')
+      .toLowerCase()
+      .split(';')[0]
+      .trim()
+    const hrefExt = path.posix.extname(entry.href).slice(1).toLowerCase()
+    const ext =
+      sniffImageExt(buffer) ||
+      MIME_TO_EXT[normalizedMime] ||
+      (hrefExt && hrefExt.length <= 5 ? hrefExt : 'jpg')
+    const digest = crypto.createHash('sha256').update(buffer).digest('hex').slice(0, 20)
+    const fileName = `${digest}.${ext}`
+    const assetDir = path.join(coversDir, 'epub-assets', String(bookId))
+    const targetPath = path.join(assetDir, fileName)
+    let exists = true
+    try {
+      await fsp.access(targetPath)
+    } catch {
+      exists = false
+    }
+    if (!exists) {
+      await fsp.mkdir(assetDir, { recursive: true })
+      await fsp.writeFile(targetPath, buffer)
+    }
+    const url = `/covers/epub-assets/${bookId}/${fileName}`
+    assetCache.set(entry.id, url)
+    return url
+  } catch {
+    assetCache.set(entry.id, null)
+    return null
+  }
+}
+
+const EPUB_IMG_TAG_RE = /<img\b[^>]*>/gi
+const EPUB_IMAGE_TAG_RE = /<image\b[^>]*>/gi
+
+async function rewriteEpubImages({
+  html,
+  chapterHref,
+  index,
+  epub,
+  bookId,
+  coversDir,
+  assetCache,
+}) {
+  if (!html) return ''
+  const baseDir = path.posix.dirname(normalizeEpubHref(chapterHref || ''))
+
+  async function rewriteTag(tag, isSvgImage) {
+    const attrRe = isSvgImage
+      ? /\s(?:xlink:href|href)\s*=\s*(["'])(.*?)\1/i
+      : /\ssrc\s*=\s*(["'])(.*?)\1/i
+    const match = tag.match(attrRe)
+    if (!match) return tag
+    const src = match[2].trim()
+    if (!src || /^(data:|https?:|\/\/)/i.test(src)) return tag
+    if (/^javascript:/i.test(src)) return ''
+    const entry = resolveEpubImageEntry(src, baseDir, index)
+    if (!entry) return ''
+    const url = await ensureEpubImageAsset({ epub, entry, bookId, coversDir, assetCache })
+    if (!url) return ''
+    return tag.replace(match[0], isSvgImage ? ` href="${url}"` : ` src="${url}"`)
+  }
+
+  let output = html
+  for (const tag of html.match(EPUB_IMG_TAG_RE) || []) {
+    output = output.replace(tag, await rewriteTag(tag, false))
+  }
+  for (const tag of html.match(EPUB_IMAGE_TAG_RE) || []) {
+    output = output.replace(tag, await rewriteTag(tag, true))
+  }
+  return output
+}
+
+function sanitizeEpubHtml(html) {
+  if (!html) return ''
+  let output = String(html).replace(/\r?\n/g, '\u0000')
+  const bodyMatch = output.match(/<body[^>]*>([\s\S]*?)<\/body>/i)
+  if (bodyMatch) output = bodyMatch[1].trim()
+  output = output
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+    .replace(/<object[\s\S]*?<\/object>/gi, '')
+    .replace(
+      /<(?:iframe|object|embed|form|input|button|textarea|select|link|meta|base)\b[^>]*>/gi,
+      '',
+    )
+    .replace(/\s(?:skip-)?on[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(?:srcdoc|srcset)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s(?:href|src)\s*=\s*(["'])\s*javascript:[^"']*\1/gi, '')
+    .replace(/\u0000/g, '\n')
+  output = output.replace(/<a\b[^>]*>/gi, (tag) =>
+    tag.replace(/\shref\s*=\s*(["'])(.*?)\1/gi, (full, quote, href) =>
+      href.trim().startsWith('#') ? full : '',
+    ),
+  )
+  return output.trim()
+}
+
 function findEpubCoverId(epub) {
   const meta = epub.metadata || {}
   const manifest = epub.manifest || {}
@@ -500,22 +664,41 @@ function splitLongText(text, chunkSize) {
   return chunks.length ? chunks : [text.trim()]
 }
 
-export async function extractBookContent(filePath, format = formatFromPath(filePath)) {
+export async function extractBookContent(
+  filePath,
+  format = formatFromPath(filePath),
+  { bookId = null, coversDir = null } = {},
+) {
   if (format === 'EPUB') {
     const EPub = await loadEPub()
     const epub = await EPub.createAsync(filePath)
     const flow = Array.isArray(epub.flow) ? epub.flow : []
+    const imageIndex = buildEpubImageIndex(epub)
+    const assetCache = new Map()
     const chapters = []
     for (const item of flow) {
       try {
-        const html = await epubCallback(epub, 'getChapter', item.id)
-        const text = htmlToText(html)
+        const rawHtml = await epubCallback(epub, 'getChapter', item.id)
+        const text = htmlToText(rawHtml)
         if (!text) continue
+        let richHtml = rawHtml
+        if (coversDir) {
+          richHtml = await rewriteEpubImages({
+            html: rawHtml,
+            chapterHref: item.href,
+            index: imageIndex,
+            epub,
+            bookId: bookId ?? 'book',
+            coversDir,
+            assetCache,
+          })
+        }
         chapters.push({
           index: chapters.length + 1,
           id: item.id,
           title: cleanText(item.title) || `Chapter ${chapters.length + 1}`,
           text,
+          html: sanitizeEpubHtml(richHtml),
         })
       } catch {
         /* skip unreadable chapters */
