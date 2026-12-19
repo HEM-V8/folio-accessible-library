@@ -25,8 +25,25 @@ export const FORMAT_BY_EXTENSION = {
 }
 
 const SUPPORTED_LANGUAGES = new Set(['ar', 'fr', 'en'])
-const ARABIC_SCRIPT_RE =
-  /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/
+const LANGUAGE_ALIASES = new Map([
+  ['ar', 'ar'],
+  ['ara', 'ar'],
+  ['arabic', 'ar'],
+  ['العربية', 'ar'],
+  ['عربي', 'ar'],
+  ['fr', 'fr'],
+  ['fra', 'fr'],
+  ['fre', 'fr'],
+  ['french', 'fr'],
+  ['français', 'fr'],
+  ['francais', 'fr'],
+  ['en', 'en'],
+  ['eng', 'en'],
+  ['english', 'en'],
+])
+const ARABIC_LETTER_RE =
+  /[\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/g
+const LATIN_LETTER_RE = /[A-Za-z\u00C0-\u024F]/g
 const GENERIC_TITLES = new Set(['untitled', 'title', 'document', 'document1', 'book'])
 const GENERIC_AUTHORS = new Set([
   'unknown',
@@ -113,14 +130,51 @@ function extractYear(...values) {
   return null
 }
 
-function detectLanguage(rawLanguage, ...texts) {
-  if (typeof rawLanguage === 'string' && rawLanguage.trim()) {
-    const code = rawLanguage.trim().toLowerCase().split(/[-_]/)[0]
-    if (SUPPORTED_LANGUAGES.has(code)) return code
+function normalizeLanguageCode(rawLanguage) {
+  if (typeof rawLanguage !== 'string') return null
+  const trimmed = rawLanguage.trim().toLowerCase()
+  if (!trimmed) return null
+  const code = trimmed.split(/[-_]/)[0]
+  return (
+    LANGUAGE_ALIASES.get(trimmed) ||
+    LANGUAGE_ALIASES.get(code) ||
+    (SUPPORTED_LANGUAGES.has(code) ? code : null)
+  )
+}
+
+function scriptLetterCounts(text) {
+  if (typeof text !== 'string' || !text) return { arabic: 0, latin: 0 }
+  return {
+    arabic: (text.match(ARABIC_LETTER_RE) || []).length,
+    latin: (text.match(LATIN_LETTER_RE) || []).length,
   }
-  const combined = texts.filter((t) => typeof t === 'string').join(' ')
-  if (ARABIC_SCRIPT_RE.test(combined)) return 'ar'
-  return 'en'
+}
+
+export function detectLanguage(rawLanguage, ...texts) {
+  const raw = normalizeLanguageCode(rawLanguage)
+  if (raw === 'ar') return 'ar'
+
+  const [primaryTitle = '', ...secondaryTexts] = texts
+  const samples = [
+    { ...scriptLetterCounts(primaryTitle), weight: 3 },
+    ...secondaryTexts.map((text) => ({ ...scriptLetterCounts(text), weight: 1 })),
+  ]
+  const totalArabic = samples.reduce((sum, sample) => sum + sample.arabic, 0)
+  if (totalArabic === 0) return raw || 'en'
+
+  const weightedArabic = samples.reduce(
+    (sum, sample) => sum + sample.arabic * sample.weight,
+    0,
+  )
+  const weightedLatin = samples.reduce(
+    (sum, sample) => sum + sample.latin * sample.weight,
+    0,
+  )
+  const weightedTotal = weightedArabic + weightedLatin
+  if (totalArabic >= 2 && (weightedLatin === 0 || weightedArabic / weightedTotal >= 0.25)) {
+    return 'ar'
+  }
+  return raw || 'en'
 }
 
 function filenameMetadata(filePath) {
@@ -577,6 +631,7 @@ async function parsePdf(filePath, { fileHash, coversDir }) {
     title,
     author,
     textSample,
+    path.basename(filePath, path.extname(filePath)),
   )
 
   if (!coverPath) {
@@ -604,6 +659,50 @@ async function parsePdf(filePath, { fileHash, coversDir }) {
     tags: [],
     coverPath,
   }
+}
+
+export async function detectPdfLanguageFromFile(filePath) {
+  const fallback = filenameMetadata(filePath)
+  let info = {}
+  let textSample = ''
+  try {
+    const PDFParse = await loadPDFParse()
+    const buffer = await fsp.readFile(filePath)
+    const parser = new PDFParse({ data: buffer })
+    try {
+      const infoResult = await parser.getInfo()
+      info = infoResult.info || {}
+      try {
+        const textResult = await parser.getText({ first: 4 })
+        textSample = String(textResult.text || '').slice(0, 4000)
+      } catch {
+        textSample = ''
+      }
+    } finally {
+      await parser.destroy().catch(() => {})
+    }
+  } catch (error) {
+    console.warn(
+      `[metadata] PDF language detection failed for ${path.basename(filePath)}: ${error.message}`,
+    )
+    return null
+  }
+
+  const rawTitle = cleanText(String(readPdfInfo(info, 'Title') || ''))
+  const title =
+    rawTitle && rawTitle.length >= 2 && !GENERIC_TITLES.has(rawTitle.toLowerCase())
+      ? rawTitle
+      : fallback.title
+  let rawAuthor = cleanText(String(readPdfInfo(info, 'Author') || ''))
+  if (!rawAuthor || GENERIC_AUTHORS.has(rawAuthor.toLowerCase())) rawAuthor = ''
+  const author = rawAuthor || fallback.author || ''
+  return detectLanguage(
+    readPdfInfo(info, 'Language'),
+    title,
+    author,
+    textSample,
+    path.basename(filePath, path.extname(filePath)),
+  )
 }
 
 async function parseGenericFile(filePath, format, { fileHash, coversDir }) {

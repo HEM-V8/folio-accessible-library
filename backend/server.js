@@ -7,6 +7,7 @@ import { COVERS_DIR, db } from './db/database.js'
 import booksRouter from './routes/books.js'
 import scanRouter from './routes/scan.js'
 import shelvesRouter from './routes/shelves.js'
+import { backfillPdfLanguages } from './services/languageBackfill.js'
 import { startWatcher, stopWatcher } from './services/watcher.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -98,13 +99,18 @@ export function startServer(port = DEFAULT_PORT) {
       }
     })
 
-    server.once('listening', () => {
+    server.once('listening', async () => {
       settled = true
       activeServer = server
       const actualPort = server.address().port
       const url = `http://127.0.0.1:${actualPort}`
       activeInfo = { app, server, port: actualPort, url }
       console.log(`[folio] API listening on ${url}`)
+      try {
+        await backfillPdfLanguages()
+      } catch (error) {
+        console.error(`[language-backfill] Failed: ${error.message}`)
+      }
       if (!watcherStarted) {
         watcherStarted = true
         try {

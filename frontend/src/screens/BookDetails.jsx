@@ -7,7 +7,7 @@ const TTS_LANG = { ar: 'ar-SA', fr: 'fr-FR', en: 'en-US' }
 export default function BookDetails() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { books, isLoading } = useLibrary()
+  const { books, shelves, isLoading } = useLibrary()
   const [statusMessage, setStatusMessage] = useState('')
   const [isSpeaking, setIsSpeaking] = useState(false)
 
@@ -22,7 +22,7 @@ export default function BookDetails() {
   if (isLoading && !book) {
     return (
       <div className="min-h-screen bg-surface text-on-surface font-body flex items-center justify-center p-gutter-xl">
-        <p className="font-body text-body-lg">جارٍ تحميل تفاصيل الكتاب...</p>
+        <p className="font-body text-body-lg arch-ink">جارٍ تحميل تفاصيل الكتاب...</p>
       </div>
     )
   }
@@ -30,12 +30,12 @@ export default function BookDetails() {
   if (!book) {
     return (
       <div className="min-h-screen bg-surface text-on-surface font-body flex flex-col items-center justify-center gap-gutter-md p-gutter-xl">
-        <h1 className="font-display text-display-lg-mobile text-on-surface">
+        <h1 className="font-display text-display-lg-mobile arch-ink">
           لم يتم العثور على هذا الكتاب
         </h1>
         <Link
           to="/"
-          className="inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-lg"
+          className="arch-teal-btn inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg"
         >
           العودة إلى المكتبة
         </Link>
@@ -44,10 +44,15 @@ export default function BookDetails() {
   }
 
   const isArabic = book.language === 'ar'
-  const formatLabel = book.format === 'EPUB' ? 'EPUB (نص قابل لإعادة التدفق)' : 'PDF (تنسيق ثابت)'
+  const shelfName =
+    shelves.find((shelf) => String(shelf.id) === String(book.shelfId))?.name || 'مكتبة فوليو'
   const progress = Math.min(100, Math.max(0, Number(book.progress) || 0))
   const currentPage = Number(book.currentPage) > 0 ? Number(book.currentPage) : 1
   const totalPages = Number(book.pages) > 0 ? Number(book.pages) : 1
+  const languageBadge =
+    book.language === 'ar'
+      ? 'bg-badge-ar-bg text-badge-ar-text'
+      : 'bg-badge-latin-bg text-badge-latin-text'
 
   function toggleReadAloud() {
     if (!('speechSynthesis' in window)) {
@@ -77,105 +82,113 @@ export default function BookDetails() {
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
       <a
         href="#book-details-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:right-4 focus:z-50 focus:px-gutter-lg focus:py-3 focus:bg-primary focus:text-on-primary focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:right-4 focus:z-50 focus:px-gutter-lg focus:py-3 arch-teal-btn focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
       >
         انتقل إلى تفاصيل الكتاب
       </a>
 
-      <header className="bg-surface-card border-b-2 border-outline-strong sticky top-0 z-30">
-        <div className="max-w-[1360px] mx-auto px-page-margin py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
-          <div className="flex items-center gap-gutter-md">
-            <Link
-              to="/"
-              className="inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 bg-surface-container hover:bg-primary-container text-on-surface hover:text-on-primary-container border-2 border-outline-strong rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-                arrow_forward
-              </span>
-              العودة إلى المكتبة
-            </Link>
-            <span className="font-title text-title-lg text-on-surface-muted hidden sm:inline">
-              تفاصيل الكتاب
+      <header className="bg-surface/95 backdrop-blur border-b border-surface-container-high sticky top-0 z-30">
+        <div className="max-w-[1360px] mx-auto px-page-margin py-gutter-md flex items-center justify-between gap-gutter-md">
+          <Link
+            to="/"
+            className="arch-outline-btn inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-5 py-2 rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
+              arrow_forward
             </span>
-          </div>
-          <span className="font-label text-label-md text-on-surface-muted">مكتبة فوليو المحلية</span>
+            العودة إلى المكتبة
+          </Link>
+
+          <nav
+            aria-label="مسار الكتاب"
+            className="hidden sm:flex items-center gap-2 font-body text-body-md arch-ink-muted"
+          >
+            <span>مكتبة فوليو</span>
+            <span aria-hidden="true">/</span>
+            <span>{shelfName}</span>
+            <span aria-hidden="true">/</span>
+            <span className="arch-ink font-semibold">{book.title}</span>
+          </nav>
         </div>
       </header>
 
-      <main id="book-details-main" className="max-w-[1360px] mx-auto px-page-margin py-gutter-xl">
-        <div className="bg-surface-card border-2 border-outline-strong rounded-xl p-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-gutter-xl items-start">
-          <div className="lg:col-span-5 flex flex-col items-center">
-            <div className="w-full max-w-md aspect-[3/4] bg-surface-container rounded-lg overflow-hidden border-2 border-outline-strong">
+      <main id="book-details-main" className="max-w-[1360px] mx-auto px-page-margin py-section">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
+          <div className="lg:col-span-5 flex justify-center lg:justify-start">
+            <div className="editorial-cover-frame">
               <img
                 src={book.cover}
                 alt={`غلاف كتاب ${book.title} للكاتب ${book.author}`}
                 className="w-full h-full object-cover"
               />
+              <div className="editorial-spine-shadow" aria-hidden="true" />
             </div>
           </div>
 
           <div className="lg:col-span-7 flex flex-col gap-gutter-lg">
-            <header className="flex flex-col gap-gutter-sm pb-gutter-md border-b-2 border-surface-container-high">
-              <div className="flex items-center gap-gutter-sm">
-                <span className="inline-flex items-center px-3.5 py-1.5 rounded-sm bg-badge-epub-bg text-badge-epub-text border-2 border-primary font-mono text-mono-badge">
-                  {book.format}
-                </span>
-                <span className="inline-flex items-center px-3.5 py-1.5 rounded-sm bg-badge-latin-bg text-badge-latin-text border-2 border-badge-latin-border font-mono text-mono-badge">
-                  [{book.language.toUpperCase()}]
-                </span>
-              </div>
+            <div className="flex flex-col gap-gutter-sm">
+              <span className="font-label text-label-md text-primary">
+                {shelfName} · {book.format === 'EPUB' ? 'كتاب إلكتروني' : 'مستند ثابت'}
+              </span>
               <h1
                 dir={isArabic ? 'rtl' : 'ltr'}
-                className={`font-display text-display-lg text-on-surface text-balance ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
+                className={`font-display text-display-lg arch-ink text-balance ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
               >
                 {book.title}
               </h1>
-            </header>
+              <p
+                dir={isArabic ? 'rtl' : 'ltr'}
+                className={`font-title text-title-lg arch-ink-muted ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
+              >
+                {book.author}
+              </p>
+            </div>
 
-            <dl className="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md bg-surface rounded-lg border-2 border-surface-container-high p-gutter-lg">
-              <div className="flex flex-col gap-gutter-xs">
-                <dt className="font-label text-label-md text-on-surface-muted">المؤلف</dt>
-                <dd
-                  dir={isArabic ? 'rtl' : 'ltr'}
-                  className={`font-title text-title-lg text-on-surface ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
-                >
-                  {book.author}
-                </dd>
-              </div>
-              <div className="flex flex-col gap-gutter-xs">
-                <dt className="font-label text-label-md text-on-surface-muted">سنة النشر</dt>
-                <dd className="font-title text-title-lg text-on-surface tabular-nums">{book.year}</dd>
-              </div>
-              <div className="flex flex-col gap-gutter-xs">
-                <dt className="font-label text-label-md text-on-surface-muted">الصيغة</dt>
-                <dd className="font-title text-title-lg text-on-surface">{formatLabel}</dd>
-              </div>
-              <div className="flex flex-col gap-gutter-xs">
-                <dt className="font-label text-label-md text-on-surface-muted">حجم الملف</dt>
-                <dd dir="ltr" className="font-title text-title-lg text-on-surface tabular-nums text-end">
-                  {book.fileSize}
-                </dd>
-              </div>
-            </dl>
-
-            <p className="font-body text-body-lg text-on-surface-muted max-w-prose text-pretty">
-              {book.description}
-            </p>
-
-            <section
-              aria-label={`تقدم قراءة كتاب ${book.title}`}
-              className="bg-surface rounded-lg border-2 border-surface-container-high p-gutter-lg flex flex-col gap-gutter-sm"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
-                <div className="flex flex-col gap-gutter-xs">
-                  <span className="font-label text-label-md text-on-surface-muted">تقدم القراءة</span>
-                  <span className="font-title text-title-md text-on-surface tabular-nums">
-                    {progress > 0
-                      ? `آخر موضع: الصفحة ${currentPage} من ${totalPages}`
-                      : 'لم تبدأ القراءة بعد'}
+            <div className="flex flex-wrap items-center gap-gutter-sm" aria-label="بيانات الملف">
+              <span
+                className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-mono text-mono-badge ${languageBadge}`}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
+                  translate
+                </span>
+                [{book.language.toUpperCase()}]
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge">
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
+                  book
+                </span>
+                {book.format}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge tabular-nums">
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
+                  hard_drive
+                </span>
+                {book.fileSize}
+              </span>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge tabular-nums">
+                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
+                  pages
+                </span>
+                {totalPages} صفحة
+              </span>
+              {book.year ? (
+                <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge tabular-nums">
+                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
+                    calendar_month
                   </span>
-                </div>
-                <span className="font-mono text-mono-badge text-on-surface tabular-nums" dir="ltr">
+                  {book.year}
+                </span>
+              ) : null}
+            </div>
+
+            <section aria-label={`تقدم قراءة كتاب ${book.title}`} className="flex flex-col gap-1 pt-gutter-xs">
+              <div className="flex items-center justify-between gap-gutter-md font-label text-label-md">
+                <span className="arch-ink">
+                  {progress > 0
+                    ? `آخر موضع: الصفحة ${currentPage} من ${totalPages}`
+                    : 'لم تبدأ القراءة بعد'}
+                </span>
+                <span className="font-mono text-mono-badge text-primary tabular-nums" dir="ltr">
                   {Math.round(progress)}%
                 </span>
               </div>
@@ -185,10 +198,10 @@ export default function BookDetails() {
                 aria-valuenow={Math.round(progress)}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                className="w-full h-5 bg-surface-container border-2 border-outline-strong rounded-full overflow-hidden p-0.5"
+                className="arch-progress-track w-full h-2.5 rounded-full overflow-hidden"
               >
                 <div
-                  className="h-full bg-primary rounded-full transition-[width] duration-state-change ease-state-change"
+                  className="arch-progress-fill h-full rounded-full transition-[width] duration-state-change ease-state-change"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -198,7 +211,7 @@ export default function BookDetails() {
               <div
                 role="status"
                 aria-live="polite"
-                className="bg-primary-container text-on-primary-container border-2 border-primary rounded-md px-gutter-lg py-gutter-md flex items-center gap-gutter-sm"
+                className="bg-primary-container text-on-primary-container border border-primary/30 rounded-md px-gutter-lg py-gutter-md flex items-center gap-gutter-sm"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
                   info
@@ -207,11 +220,11 @@ export default function BookDetails() {
               </div>
             ) : null}
 
-            <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-gutter-md pt-gutter-sm">
+            <div className="flex flex-wrap items-center gap-gutter-md pt-gutter-xs">
               <button
                 type="button"
                 onClick={() => navigate(`/reader/${book.id}`)}
-                className="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-xl py-3.5 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
+                className="arch-teal-btn inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
                   menu_book
@@ -223,25 +236,37 @@ export default function BookDetails() {
                 type="button"
                 aria-pressed={isSpeaking}
                 onClick={toggleReadAloud}
-                className="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-lg py-3.5 bg-primary-container hover:bg-surface-container text-on-primary-container border-2 border-outline-strong rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="arch-tinted-btn inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
                   {isSpeaking ? 'pause_circle' : 'volume_up'}
                 </span>
-                {isSpeaking ? 'إيقاف القراءة الصوتية' : 'استمع / قراءة صوتية'}
+                {isSpeaking ? 'إيقاف الاستماع الصوتي' : 'استماع صوتي (TTS)'}
               </button>
 
               <button
                 type="button"
                 onClick={() => setStatusMessage('وضع تعديل البيانات جاهز — اختر أي حقل لتحديثه.')}
-                className="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-lg py-3.5 bg-surface-card hover:bg-surface-container text-on-surface border-2 border-outline-strong rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="arch-outline-btn inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
+                <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
                   edit
                 </span>
                 تعديل البيانات
               </button>
             </div>
+
+            <section
+              aria-labelledby="synopsis-heading"
+              className="pt-gutter-lg mt-gutter-xs border-t border-surface-container-high flex flex-col gap-gutter-sm"
+            >
+              <h2 id="synopsis-heading" className="font-headline text-title-md arch-ink">
+                نبذة عن الكتاب
+              </h2>
+              <p className="font-body text-body-lg arch-ink-muted max-w-prose text-pretty">
+                {book.description || 'لا يوجد وصف متاح لهذا الكتاب بعد. يمكنك تعديل البيانات لإضافة نبذة عنه.'}
+              </p>
+            </section>
           </div>
         </div>
       </main>

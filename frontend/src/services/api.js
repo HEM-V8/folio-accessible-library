@@ -562,4 +562,18 @@ export async function updateProgress(bookId, progress, lastLocation = null) {
   }
 }
 
+export async function updateBookMetadata(bookId, updates) {
+  try {
+    const { data } = await api.patch(
+      `/books/${encodeURIComponent(bookId)}`,
+      updates,
+    )
+    if (!data || typeof data !== 'object') return null
+    return normalizeBook(data.book || data)
+  } catch (error) {
+    console.warn('[api] updateBookMetadata failed:', error.message)
+    return null
+  }
+}
+
 export default api

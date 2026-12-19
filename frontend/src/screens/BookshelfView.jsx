@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import BookCard from '../components/BookCard'
+import { useNavigate } from 'react-router-dom'
 import { useLibrary } from '../context/LibraryContext'
 
 const BOOKS_PER_TIER = 5
@@ -13,105 +12,88 @@ function chunk(items, size) {
   return result
 }
 
-function ShelfBookCard({ book, isSelected, isDragging, onSelect, onMove, onDragStart, onDragEnd }) {
+function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails }) {
+  const navigate = useNavigate()
+  const { announce } = useLibrary()
+  const [imageFailed, setImageFailed] = useState(false)
   const isArabic = book.language === 'ar'
+  const title = book.title || 'كتاب بلا عنوان'
+  const author = book.author || 'مؤلف غير معروف'
+  const showCover = Boolean(book.cover) && !imageFailed
+
+  function openReader() {
+    announce(`جارٍ فتح كتاب «${title}» في القارئ.`)
+    navigate(`/reader/${encodeURIComponent(book.id)}`)
+  }
 
   return (
     <article
-      tabIndex={0}
       draggable
-      aria-selected={isSelected}
       data-book-id={book.id}
-      data-book-title={book.title}
-      onClick={() => onSelect(book.id)}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onSelect(book.id)
-        }
-      }}
+      data-book-title={title}
       onDragStart={(event) => onDragStart(event, book)}
       onDragEnd={onDragEnd}
-      className={`book-card-selectable bg-surface-card rounded-md p-gutter-md flex flex-col gap-gutter-sm book-stand-shadow cursor-grab active:cursor-grabbing transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong ${
+      className={`arch-book-group book-slot-col relative flex flex-col ${
         isDragging ? 'book-dragging-float' : ''
-      } ${
-        isSelected
-          ? 'border-4 border-primary ring-2 ring-primary-container'
-          : 'border-2 border-outline-strong hover:border-primary'
       }`}
     >
-      <div className="flex items-center justify-between gap-2">
-        {isSelected ? (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-sm bg-primary text-on-primary font-mono text-mono-badge">
-            <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
-              check_circle
-            </span>
-            محدد
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 text-on-surface-muted" aria-hidden="true">
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }}>
-              drag_indicator
-            </span>
-          </span>
-        )}
-        <span
-          className={`inline-flex items-center px-2.5 py-1 rounded-sm border-2 font-mono text-mono-badge ${
-            isArabic
-              ? 'bg-badge-ar-bg text-badge-ar-text border-badge-ar-border'
-              : 'bg-badge-latin-bg text-badge-latin-text border-badge-latin-border'
-          }`}
+      <div className="arch-book-cover">
+        <button
+          type="button"
+          onClick={openReader}
+          aria-label={`اقرأ كتاب ${title}${author ? ` للمؤلف ${author}` : ''}`}
+          className="pull-to-read-btn w-full h-full block focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
-          [{book.language.toUpperCase()}]
-        </span>
+          {showCover ? (
+            <img
+              src={book.cover}
+              alt=""
+              draggable="false"
+              onError={() => setImageFailed(true)}
+              className="w-full h-full object-cover pointer-events-none"
+              loading="lazy"
+            />
+          ) : (
+            <span
+              className="w-full h-full flex flex-col items-center justify-center bg-arch-oak-light text-secondary/70"
+              aria-hidden="true"
+            >
+              <span className="font-headline text-display-sm">{title.trim().charAt(0)}</span>
+              <span className="font-label text-label-sm mt-1">{book.format}</span>
+            </span>
+          )}
+        </button>
+        <div className="arch-spine-crease" aria-hidden="true" />
+        <button
+          type="button"
+          onClick={() => onDetails(book)}
+          aria-label={`خيارات كتاب ${title} — التفاصيل أو النقل إلى رف`}
+          aria-haspopup="dialog"
+          className="arch-more-btn absolute top-2.5 left-2.5 min-w-[48px] min-h-[48px] rounded-full inline-flex items-center justify-center focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
+            more_horiz
+          </span>
+        </button>
+        {isArabic ? <span className="sr-only">اللغة العربية</span> : null}
       </div>
-
-      <div className="w-full aspect-[2/3] rounded-sm overflow-hidden border-2 border-outline-strong bg-surface-container">
-        <img
-          src={book.cover}
-          alt={`غلاف كتاب ${book.title}`}
-          className="w-full h-full object-cover pointer-events-none"
-          loading="lazy"
-        />
-      </div>
-
-      <div
-        dir={isArabic ? 'rtl' : 'ltr'}
-        className={`flex flex-col gap-1 ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
-      >
-        <h3 className="font-title text-title-md text-on-surface text-balance">{book.title}</h3>
-        <p className="font-body text-body-md text-on-surface-muted">{book.author}</p>
-      </div>
-
-      <button
-        type="button"
-        onClick={(event) => {
-          event.stopPropagation()
-          onMove(book)
-        }}
-        className="w-full inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-4 py-2.5 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
-      >
-        <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-          drive_file_move
-        </span>
-        نقل إلى رف
-      </button>
     </article>
   )
 }
 
 export default function BookshelfView() {
   const {
-    books,
+    filteredBooks,
     shelves,
     booksByShelf,
     moveBookToShelf,
-    openMoveModal,
     addShelf,
+    openDetailsDrawer,
+    searchQuery,
+    setSearchQuery,
+    announce,
     announcement,
   } = useLibrary()
-  const [view, setView] = useState('shelf')
-  const [selectedBookId, setSelectedBookId] = useState(null)
   const [draggingBookId, setDraggingBookId] = useState(null)
   const [dragOverShelfId, setDragOverShelfId] = useState(null)
   const [expandedShelves, setExpandedShelves] = useState({})
@@ -130,7 +112,7 @@ export default function BookshelfView() {
   }
 
   function handleDragStart(event, book) {
-    event.dataTransfer.setData('text/plain', book.id)
+    event.dataTransfer.setData('text/plain', String(book.id))
     event.dataTransfer.effectAllowed = 'move'
     setDraggingBookId(book.id)
   }
@@ -163,100 +145,23 @@ export default function BookshelfView() {
     }
   }
 
-  const selectedBook = books.find(
-    (book) => String(book.id) === String(selectedBookId),
-  )
+  const hasNoMatches = Boolean(searchQuery.trim()) && filteredBooks.length === 0
 
   return (
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
       <a
         href="#bookshelf-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-gutter-lg focus:py-3 focus:bg-primary focus:text-on-primary focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-gutter-lg focus:py-3 arch-teal-btn focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
       >
         انتقل إلى الأرفف
       </a>
 
-      <header className="bg-surface-card border-b-2 border-outline-strong sticky top-0 z-30">
-        <div className="max-w-[1360px] mx-auto px-page-margin py-gutter-lg flex flex-wrap items-center justify-between gap-gutter-lg">
-          <Link
-            to="/"
-            className="flex items-center gap-gutter-md shrink-0 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
-          >
-            <div className="w-12 h-12 rounded-md bg-primary text-on-primary flex items-center justify-center shrink-0">
-              <span className="material-symbols-outlined" style={{ fontSize: '28px' }} aria-hidden="true">
-                shelves
-              </span>
-            </div>
-            <div>
-              <h1 className="font-headline text-headline-lg text-on-surface lang-latin">
-                Folio Bookshelf
-              </h1>
-              <p className="font-body text-body-md text-on-surface-muted lang-latin">
-                نظّم كتبك على أرفف خشبية ميسّرة أو بدّل إلى عرض الشبكة
-              </p>
-            </div>
-          </Link>
-
-          <div className="flex flex-wrap items-center gap-gutter-md">
-            <div
-              role="group"
-              aria-label="طريقة عرض المكتبة"
-              className="inline-flex items-center p-1 bg-surface-container border-2 border-outline-strong rounded-md gap-1"
-            >
-              <button
-                type="button"
-                aria-pressed={view === 'shelf'}
-                onClick={() => setView('shelf')}
-                className={`inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-5 py-2.5 rounded-sm font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong ${
-                  view === 'shelf'
-                    ? 'bg-primary text-on-primary'
-                    : 'bg-transparent hover:bg-primary-container text-on-surface hover:text-on-primary-container'
-                }`}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-                  shelves
-                </span>
-                عرض الأرفف
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === 'grid'}
-                onClick={() => setView('grid')}
-                className={`inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-5 py-2.5 rounded-sm font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                  view === 'grid'
-                    ? 'bg-primary text-on-primary'
-                    : 'bg-transparent hover:bg-primary-container text-on-surface hover:text-on-primary-container'
-                }`}
-              >
-                <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-                  grid_view
-                </span>
-                عرض الشبكة
-              </button>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setCreateOpen(true)}
-              className="inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-lg shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-                playlist_add
-              </span>
-              + رف جديد
-            </button>
-          </div>
-        </div>
-      </header>
-
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        {selectedBook
-          ? `تم تحديد كتاب ${selectedBook.title}. استخدم زر نقل إلى رف أو اسحب الكتاب.`
-          : announcement}
+        {announcement}
       </div>
 
-      <main id="bookshelf-main" className="max-w-[1360px] mx-auto px-page-margin py-section">
-        <div className="mb-gutter-xl bg-surface-card border-2 border-outline rounded-md px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
+      <main id="bookshelf-main" className="max-w-[1360px] mx-auto px-page-margin py-section flex flex-col gap-16">
+        <div className="bg-surface-card border border-surface-container-high rounded-md px-gutter-lg py-gutter-md flex flex-wrap items-center justify-between gap-gutter-md">
           <div className="flex items-center gap-gutter-sm">
             <span
               className="material-symbols-outlined text-primary shrink-0"
@@ -265,19 +170,54 @@ export default function BookshelfView() {
             >
               accessibility_new
             </span>
-            <p className="font-body text-body-md text-on-surface">
-              اسحب أي كتاب إلى رف، أو حدّد كتابًا ثم اضغط{' '}
+            <p className="font-body text-body-md arch-ink">
+              اسحب أي كتاب إلى رف، أو افتح زر الخيارات (•••) ثم اختر{' '}
               <strong className="font-bold">نقل إلى رف</strong> للتحكم بلوحة المفاتيح.
             </p>
           </div>
-          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-primary-container text-on-primary-container border border-outline font-mono text-mono-badge tabular-nums">
-            {books.length} كتابًا · {shelves.length} أرفف
+          <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container text-primary font-mono text-mono-badge tabular-nums">
+            {filteredBooks.length} كتابًا · {shelves.length} أرفف
           </span>
         </div>
 
-        {view === 'shelf' ? (
-          <div className="flex flex-col gap-section">
-            {shelves.map((shelf) => {
+        {hasNoMatches ? (
+          <div className="bg-surface-card border border-surface-container-high rounded-md p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
+            <p className="font-body text-body-md arch-ink">
+              لا توجد كتب مطابقة لـ «{searchQuery.trim()}» على الأرفف.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearchQuery('')
+                announce('تم مسح البحث وعرض جميع الكتب على الأرفف.')
+              }}
+              className="arch-outline-btn inline-flex items-center justify-center min-h-[48px] px-4 rounded-md font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              مسح البحث
+            </button>
+          </div>
+        ) : null}
+
+        {shelves.length === 0 ? (
+          <div className="bg-surface-card border border-dashed border-outline rounded-md p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-md min-h-[220px]">
+            <span className="material-symbols-outlined text-outline" style={{ fontSize: '40px' }} aria-hidden="true">
+              shelves
+            </span>
+            <p className="font-title text-title-md arch-ink">لا توجد أرفف بعد</p>
+            <button
+              type="button"
+              onClick={() => setCreateOpen(true)}
+              className="arch-teal-btn inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-md font-label text-label-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
+                add
+              </span>
+              رف جديد
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-16">
+            {shelves.map((shelf, shelfIndex) => {
               const shelfBooks = booksByShelf(shelf.id)
               const tiers = chunk(shelfBooks, BOOKS_PER_TIER)
               const expanded = isShelfExpanded(shelf.id)
@@ -298,30 +238,44 @@ export default function BookshelfView() {
                   }}
                   onDrop={(event) => handleDrop(event, shelf)}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-gutter-md mb-gutter-lg">
+                  <div className="flex flex-wrap items-center justify-between gap-gutter-md mb-gutter-xl">
                     <div className="flex flex-wrap items-center gap-gutter-md">
                       <h2
                         id={`shelf-${shelf.id}-heading`}
                         dir={shelf.direction}
-                        className={`font-headline text-title-lg text-on-surface ${isArabicShelf ? 'lang-ar' : 'lang-latin'}`}
+                        className={`font-headline text-headline-lg arch-ink ${
+                          isArabicShelf ? 'lang-ar' : 'lang-latin'
+                        }`}
                       >
                         {shelf.name}
                       </h2>
-                      <span className="inline-flex items-center justify-center px-3 py-1 rounded-sm bg-primary-container text-on-primary-container border border-outline font-mono text-mono-badge tabular-nums">
+                      <span className="arch-soft-pill inline-flex items-center px-3 py-1 rounded-full font-mono text-mono-badge tabular-nums">
                         {shelfBooks.length} كتب
                       </span>
                       {tiers.length > 1 ? (
-                        <span className="inline-flex items-center justify-center px-3 py-1 rounded-sm bg-surface-container text-on-surface border border-outline font-mono text-mono-badge tabular-nums">
+                        <span className="inline-flex items-center justify-center px-3 py-1 rounded-full bg-surface-container text-on-surface-muted font-mono text-mono-badge tabular-nums">
                           {tiers.length} طوابق · {BOOKS_PER_TIER} لكل صف
                         </span>
+                      ) : null}
+                      {shelfIndex === 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => setCreateOpen(true)}
+                          className="inline-flex items-center gap-1 min-h-[48px] px-3 rounded-full text-primary hover:bg-primary-container font-label text-label-md lang-ar transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
+                            add
+                          </span>
+                          <span>+ رف جديد</span>
+                        </button>
                       ) : null}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-gutter-sm">
                       {isDropActive ? (
-                        <span className="inline-flex items-center gap-2 px-3 py-1 rounded-sm bg-primary-container text-on-primary-container border border-primary font-label text-label-md">
+                        <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container text-primary font-label text-label-md">
                           <span
-                            className="material-symbols-outlined text-primary"
+                            className="material-symbols-outlined"
                             style={{ fontSize: '20px' }}
                             aria-hidden="true"
                           >
@@ -337,11 +291,11 @@ export default function BookshelfView() {
                           aria-expanded={expanded}
                           aria-controls={`shelf-${shelf.id}-tiers`}
                           onClick={() => toggleShelf(shelf.id)}
-                          className="inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-2.5 bg-surface-container hover:bg-primary-container text-on-surface hover:text-on-primary-container border-2 border-outline-strong rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                          className="arch-outline-btn inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-5 py-2.5 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
                         >
                           <span
                             className="material-symbols-outlined"
-                            style={{ fontSize: '24px' }}
+                            style={{ fontSize: '22px' }}
                             aria-hidden="true"
                           >
                             {expanded ? 'unfold_less' : 'unfold_more'}
@@ -354,14 +308,14 @@ export default function BookshelfView() {
 
                   <div
                     id={`shelf-${shelf.id}-tiers`}
-                    className={`flex flex-col gap-gutter-xl px-gutter-lg pt-gutter-lg pb-4 rounded-md ${
+                    className={`flex flex-col gap-gutter-xl rounded-md transition-colors duration-state-change ease-state-change ${
                       isDropActive
-                        ? 'bg-primary-container/75 border-4 border-dashed border-primary shelf-drop-glow'
+                        ? 'bg-primary-container/60 outline-2 outline-dashed outline-primary shelf-drop-glow'
                         : ''
                     }`}
                   >
                     {shelfBooks.length === 0 ? (
-                      <div className="bg-surface-container/60 border-2 border-dashed border-outline rounded-md p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm min-h-[220px]">
+                      <div className="bg-surface-container/60 border border-dashed border-outline rounded-md p-gutter-xl flex flex-col items-center justify-center text-center gap-gutter-sm min-h-[220px]">
                         <span
                           className="material-symbols-outlined text-outline"
                           style={{ fontSize: '36px' }}
@@ -369,33 +323,50 @@ export default function BookshelfView() {
                         >
                           auto_stories
                         </span>
-                        <p className="font-title text-title-md text-on-surface-muted">
+                        <p className="font-title text-title-md arch-ink-muted">
                           لا توجد كتب على هذا الرف بعد
                         </p>
-                        <p className="font-body text-body-md text-on-surface-muted">
+                        <p className="font-body text-body-md arch-ink-muted">
                           اسحب كتابًا هنا أو استخدم زر «نقل إلى رف».
                         </p>
                       </div>
                     ) : (
                       visibleTiers.map((tierBooks, tierIndex) => (
                         <div key={`${shelf.id}-tier-${tierIndex}`} className="flex flex-col">
-                          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-gutter-lg items-end">
+                          <div className="px-gutter-lg flex flex-wrap items-end justify-start gap-x-12 gap-y-8">
                             {tierBooks.map((book) => (
                               <ShelfBookCard
                                 key={book.id}
                                 book={book}
-                                isSelected={selectedBookId === book.id}
                                 isDragging={draggingBookId === book.id}
-                                onSelect={(bookId) =>
-                                  setSelectedBookId((prev) => (prev === bookId ? null : bookId))
-                                }
-                                onMove={openMoveModal}
                                 onDragStart={handleDragStart}
                                 onDragEnd={handleDragEnd}
+                                onDetails={openDetailsDrawer}
                               />
                             ))}
                           </div>
-                          <div className="wooden-shelf-plank w-full" aria-hidden="true" />
+                          <div className="arch-oak-ledge" aria-hidden="true" />
+                          <div className="px-gutter-lg pt-gutter-md flex flex-wrap items-start justify-start gap-x-12 gap-y-6">
+                            {tierBooks.map((book) => {
+                              const isArabic = book.language === 'ar'
+                              return (
+                                <div
+                                  key={`${book.id}-meta`}
+                                  dir={isArabic ? 'rtl' : 'ltr'}
+                                  className={`book-slot-col flex flex-col gap-1 ${
+                                    isArabic ? 'lang-ar text-right' : 'lang-latin text-left'
+                                  }`}
+                                >
+                                  <h3 className="font-title text-title-md arch-ink title-clamp-2">
+                                    {book.title || 'كتاب بلا عنوان'}
+                                  </h3>
+                                  <p className="font-body text-body-md arch-ink-muted">
+                                    {book.author || 'مؤلف غير معروف'}
+                                  </p>
+                                </div>
+                              )
+                            })}
+                          </div>
                         </div>
                       ))
                     )}
@@ -404,35 +375,35 @@ export default function BookshelfView() {
               )
             })}
           </div>
-        ) : (
-          <section aria-label="عرض شبكة المكتبة">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch">
-              {books.map((book) => (
-                <BookCard key={book.id} book={book} forceGrid />
-              ))}
-            </div>
-          </section>
         )}
       </main>
 
       {createOpen ? (
-        <div className="fixed inset-0 z-50 bg-dark-slate/70 flex items-center justify-center p-gutter-lg">
+        <div
+          className="fixed inset-0 z-50 bg-dark-slate/60 flex items-center justify-center p-gutter-lg"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') setCreateOpen(false)
+          }}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setCreateOpen(false)
+          }}
+        >
           <form
             onSubmit={handleCreateShelf}
             role="dialog"
             aria-modal="true"
             aria-labelledby="create-modal-title"
-            className="w-full max-w-lg bg-surface-card border-4 border-outline-strong rounded-md p-gutter-xl flex flex-col gap-gutter-lg"
+            className="w-full max-w-lg bg-surface-card border border-surface-container-high rounded-xl p-gutter-xl flex flex-col gap-gutter-lg shadow-2xl"
           >
             <div className="flex items-start justify-between gap-gutter-md">
-              <h2 id="create-modal-title" className="font-headline text-title-lg text-on-surface">
+              <h2 id="create-modal-title" className="font-headline text-title-lg arch-ink">
                 إنشاء رف جديد
               </h2>
               <button
                 type="button"
                 aria-label="إغلاق نافذة إنشاء رف"
                 onClick={() => setCreateOpen(false)}
-                className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] bg-surface-container hover:bg-primary-container text-on-surface border-2 border-outline-strong rounded-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] bg-surface-container hover:bg-primary-container text-on-surface rounded-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
                   close
@@ -440,30 +411,31 @@ export default function BookshelfView() {
               </button>
             </div>
 
-            <label htmlFor="new-shelf-name" className="font-label text-label-lg text-on-surface">
+            <label htmlFor="new-shelf-name" className="font-label text-label-lg arch-ink">
               اسم الرف الجديد
             </label>
             <input
               id="new-shelf-name"
               type="text"
               required
+              autoFocus
               value={newShelfName}
               onChange={(event) => setNewShelfName(event.target.value)}
               placeholder="مثال: روايات عربية أو Favorites"
-              className="w-full min-h-[52px] px-4 py-3 bg-surface-card border-2 border-outline-strong rounded-md font-body text-body-lg text-on-surface focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
+              className="w-full min-h-[52px] px-4 py-3 bg-surface-card border border-surface-container-high rounded-md font-body text-body-lg arch-ink focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
             />
 
             <div className="flex flex-wrap items-center justify-end gap-gutter-md">
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
-                className="min-h-[52px] px-gutter-lg py-3 bg-surface-container hover:bg-primary-container text-on-surface border-2 border-outline-strong rounded-md font-label text-label-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="arch-outline-btn min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 إلغاء
               </button>
               <button
                 type="submit"
-                className="min-h-[52px] px-gutter-lg py-3 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
+                className="arch-teal-btn min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
               >
                 إنشاء الرف
               </button>

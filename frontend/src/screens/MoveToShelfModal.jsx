@@ -46,14 +46,14 @@ function MoveToShelfDialog({ book }) {
         aria-modal="true"
         aria-labelledby="move-modal-title"
         aria-describedby="move-modal-desc"
-        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-surface-card border-4 border-outline-strong rounded-xl p-gutter-lg flex flex-col gap-gutter-md shadow-2xl"
+        className="w-full max-w-2xl max-h-[92vh] overflow-y-auto bg-surface-card border border-surface-container-high rounded-xl p-gutter-lg flex flex-col gap-gutter-md shadow-2xl"
       >
-        <header className="flex items-start justify-between gap-gutter-md pb-gutter-md border-b-2 border-surface-container-high">
+        <header className="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-surface-container-high">
           <div className="flex flex-col gap-gutter-xs">
-            <h1 id="move-modal-title" className="font-headline text-headline-lg text-on-surface">
+            <h1 id="move-modal-title" className="font-headline text-headline-lg arch-ink">
               نقل الكتاب إلى رف
             </h1>
-            <p id="move-modal-desc" className="font-body text-body-md text-on-surface-muted">
+            <p id="move-modal-desc" className="font-body text-body-md arch-ink-muted">
               اختر رفًا أدناه لنقل هذا الكتاب بنقرة واحدة.
             </p>
           </div>
@@ -61,16 +61,16 @@ function MoveToShelfDialog({ book }) {
             type="button"
             aria-label="إغلاق نافذة نقل الكتاب"
             onClick={closeMoveModal}
-            className="inline-flex items-center justify-center min-w-[52px] min-h-[52px] bg-surface-container hover:bg-primary-container text-on-surface border-2 border-outline-strong rounded-md shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="hc-control-btn inline-flex items-center justify-center min-w-[52px] min-h-[52px] bg-surface-container hover:bg-primary-container text-on-surface border border-surface-container-high rounded-md shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '28px' }} aria-hidden="true">
+            <span className="material-symbols-outlined" style={{ fontSize: '26px' }} aria-hidden="true">
               close
             </span>
           </button>
         </header>
 
-        <div className="bg-surface-container border-2 border-outline-strong rounded-md p-gutter-md flex items-center gap-gutter-lg">
-          <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border-2 border-outline-strong bg-surface-card shrink-0">
+        <div className="hc-card bg-surface-container border border-surface-container-high rounded-md p-gutter-md flex items-center gap-gutter-lg">
+          <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border border-surface-container-high bg-surface-card shrink-0">
             <img
               src={moveModalBook.cover}
               alt={`غلاف كتاب ${moveModalBook.title}`}
@@ -82,20 +82,27 @@ function MoveToShelfDialog({ book }) {
             className={`flex flex-col gap-gutter-xs min-w-0 flex-1 ${isArabicBook ? 'text-right lang-ar' : 'text-left lang-latin'}`}
           >
             <div className="flex flex-wrap items-center gap-gutter-sm">
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-badge-latin-bg text-badge-latin-text border-2 border-badge-latin-border font-mono text-mono-badge">
+              <span
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-sm font-mono text-mono-badge ${
+                  isArabicBook
+                    ? 'bg-badge-ar-bg text-badge-ar-text'
+                    : 'bg-badge-latin-bg text-badge-latin-text'
+                }`}
+              >
                 [{moveModalBook.language.toUpperCase()}]
               </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-badge-epub-bg text-badge-epub-text border border-primary font-mono text-mono-badge">
+              <span className="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-badge-epub-bg text-badge-epub-text font-mono text-mono-badge">
                 {moveModalBook.format}
               </span>
             </div>
-            <h2 className="font-headline text-title-lg text-on-surface text-balance">
+            <h2 className="font-headline text-title-lg arch-ink text-balance">
               {moveModalBook.title}
             </h2>
-            <p className="font-body text-body-md text-on-surface-muted">
+            <p className="font-body text-body-md arch-ink-muted">
               {moveModalBook.author} ·{' '}
-              <strong className="font-bold text-on-surface">
-                {shelves.find((shelf) => String(shelf.id) === String(moveModalBook.shelfId))?.name || 'بدون رف'}
+              <strong className="font-bold arch-ink">
+                {shelves.find((shelf) => String(shelf.id) === String(moveModalBook.shelfId))?.name ||
+                  'بدون رف'}
               </strong>
             </p>
           </div>
@@ -113,14 +120,16 @@ function MoveToShelfDialog({ book }) {
                 onClick={() => moveBookToShelf(moveModalBook.id, shelf.id)}
                 className={`w-full min-h-[56px] px-gutter-lg py-2.5 rounded-md flex items-center justify-between gap-gutter-md text-start transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong ${
                   isCurrent
-                    ? 'bg-primary-container text-on-primary-container border-4 border-primary'
-                    : 'bg-surface-card hover:bg-primary-container text-on-surface hover:text-on-primary-container border-2 border-outline-strong'
+                    ? 'bg-primary-container text-on-primary-container border-2 border-primary'
+                    : 'bg-surface-card hover:bg-primary-container text-on-surface hover:text-on-primary-container border border-surface-container-high hover:border-primary/40'
                 }`}
               >
                 <span className="flex items-center gap-gutter-md min-w-0">
                   <span
                     className={`w-11 h-11 rounded-sm flex items-center justify-center shrink-0 ${
-                      isCurrent ? 'bg-primary text-on-primary' : 'bg-surface-container border border-outline text-on-surface'
+                      isCurrent
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-container border border-surface-container-high text-on-surface'
                     }`}
                   >
                     <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
@@ -158,7 +167,7 @@ function MoveToShelfDialog({ book }) {
           <button
             type="button"
             onClick={() => setNewShelfOpen(true)}
-            className="w-full min-h-[56px] px-gutter-lg py-3 bg-surface-container hover:bg-primary-container text-on-surface border-2 border-dashed border-primary rounded-md flex items-center justify-between gap-gutter-md text-start transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="w-full min-h-[56px] px-gutter-lg py-3 bg-surface-container hover:bg-primary-container text-on-surface border border-dashed border-primary rounded-md flex items-center justify-between gap-gutter-md text-start transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span className="flex items-center gap-gutter-md">
               <span className="w-11 h-11 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
@@ -174,7 +183,7 @@ function MoveToShelfDialog({ book }) {
           {newShelfOpen ? (
             <form
               onSubmit={handleCreateAndMove}
-              className="bg-surface-container border-2 border-primary rounded-md p-gutter-md flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm"
+              className="bg-surface-container border border-primary rounded-md p-gutter-md flex flex-col sm:flex-row items-stretch sm:items-center gap-gutter-sm"
             >
               <label htmlFor="inline-shelf-input" className="sr-only">
                 اسم الرف الجديد
@@ -186,11 +195,11 @@ function MoveToShelfDialog({ book }) {
                 value={newShelfName}
                 onChange={(event) => setNewShelfName(event.target.value)}
                 placeholder="أدخل اسم الرف الجديد..."
-                className="flex-1 min-h-[52px] px-4 py-2 bg-surface-card border-2 border-outline-strong rounded-md font-body text-body-lg text-on-surface focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
+                className="flex-1 min-h-[52px] px-4 py-2 bg-surface-card border border-surface-container-high rounded-md font-body text-body-lg text-on-surface focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
               />
               <button
                 type="submit"
-                className="min-h-[52px] px-gutter-lg py-2 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
+                className="hc-primary-btn arch-teal-btn min-h-[52px] px-gutter-lg py-2 rounded-md font-label text-label-lg focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
               >
                 إنشاء ونقل
               </button>
@@ -198,14 +207,14 @@ function MoveToShelfDialog({ book }) {
           ) : null}
         </div>
 
-        <footer className="pt-gutter-sm border-t-2 border-surface-container-high flex flex-wrap items-center justify-between gap-gutter-md">
-          <span className="font-body text-body-md text-on-surface-muted">
+        <footer className="pt-gutter-sm border-t border-surface-container-high flex flex-wrap items-center justify-between gap-gutter-md">
+          <span className="font-body text-body-md arch-ink-muted">
             استخدم Tab أو مفاتيح الأسهم لاختيار رف
           </span>
           <button
             type="button"
             onClick={closeMoveModal}
-            className="min-h-[52px] px-gutter-lg py-3 bg-surface-container hover:bg-primary-container text-on-surface border-2 border-outline-strong rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="arch-outline-btn min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             إلغاء
           </button>
