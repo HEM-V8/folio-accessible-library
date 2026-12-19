@@ -18,6 +18,9 @@ export default function BookCard({ book, forceGrid = false }) {
   const isArabic = book.language === 'ar'
   const dir = isArabic ? 'rtl' : 'ltr'
   const isList = !forceGrid && viewMode === 'list'
+  const progress = Math.min(100, Math.max(0, Number(book.progress) || 0))
+  const currentPage = Number(book.currentPage) > 0 ? Number(book.currentPage) : 1
+  const totalPages = Number(book.pages) > 0 ? Number(book.pages) : 1
 
   return (
     <article
@@ -80,6 +83,29 @@ export default function BookCard({ book, forceGrid = false }) {
           isList ? 'lg:w-48 lg:shrink-0' : ''
         }`}
       >
+        <div className="flex flex-col gap-gutter-xs">
+          <div className="flex items-center justify-between gap-gutter-sm">
+            <span className="font-label text-label-md text-on-surface-muted">
+              {progress > 0 ? `الصفحة ${currentPage} من ${totalPages}` : 'لم تبدأ القراءة'}
+            </span>
+            <span className="font-mono text-mono-badge text-on-surface tabular-nums" dir="ltr">
+              {Math.round(progress)}%
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-label={`تقدم قراءة كتاب ${book.title}`}
+            aria-valuenow={Math.round(progress)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            className="w-full h-4 bg-surface-container border-2 border-outline-strong rounded-full overflow-hidden p-0.5"
+          >
+            <div
+              className="h-full bg-primary rounded-full transition-[width] duration-state-change ease-state-change"
+              style={{ width: `${progress}%` }}
+            />
+          </div>
+        </div>
         <button
           type="button"
           onClick={() => navigate(`/book/${book.id}`)}

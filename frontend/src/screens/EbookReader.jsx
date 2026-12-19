@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 import { useLibrary } from '../context/LibraryContext'
-import { fetchBookContent, updateProgress } from '../services/api'
+import { API_ORIGIN, fetchBookContent, getBookFileUrl } from '../services/api'
 
 const BOOK_CONTENT = {
   ar: {
@@ -13,7 +14,6 @@ const BOOK_CONTENT = {
     badgeClasses: 'bg-badge-ar-bg text-badge-ar-text border-badge-ar-border',
     ttsText: 'استمع بالعربية',
     ttsLang: 'ar-SA',
-    meta: 'يد الظلام اليسرى — أورسولا ك. لي غوين',
     chapter: 'الفصل الأول: موكب في إيرهنرانغ',
     paragraphs: [
       'سأروي حكايتي كما لو كنت أقف على عتبة فصل الشتاء الطويل، حين تكسو الثلوج البيضاء أسطح مدينة إيرهنرانغ الحجرية وتصمت الرياح الباردة فوق الميناء القديم. لم يكن وصولي إلى هذا العالم سهلاً، فقد استغرق الأمر شهورًا من التأمل والإنصات قبل أن أبدأ بفهم إيقاع الحياة هنا.',
@@ -36,7 +36,6 @@ const BOOK_CONTENT = {
     badgeClasses: 'bg-badge-latin-bg text-badge-latin-text border-badge-latin-border',
     ttsText: 'Écouter en français',
     ttsLang: 'fr-FR',
-    meta: 'La Main gauche de la nuit — Ursula K. Le Guin',
     chapter: 'Chapitre 1 : Une parade à Erhenrang',
     paragraphs: [
       'Je vais faire mon rapport comme si je me tenais sur le seuil du long hiver, alors que la neige blanche recouvre les toits de pierre d’Erhenrang et que le vent glacé s’apaise au-dessus du vieux port. Mon arrivée sur ce monde ne fut pas simple ; il me fallut des mois d’écoute avant d’en saisir le rythme.',
@@ -59,7 +58,6 @@ const BOOK_CONTENT = {
     badgeClasses: 'bg-badge-latin-bg text-badge-latin-text border-badge-latin-border',
     ttsText: 'Listen in English',
     ttsLang: 'en-US',
-    meta: 'The Left Hand of Darkness — Ursula K. Le Guin',
     chapter: 'Chapter 1: A Parade in Erhenrang',
     paragraphs: [
       'I shall make my report as if I stood at the threshold of the long winter, when white snow settles across the stone rooftops of Erhenrang and the cold wind grows quiet above the old harbor. My arrival on this world was never simple; it took months of patient listening before I understood its rhythm.',
@@ -88,10 +86,85 @@ const LANGUAGES = [
   { key: 'en', label: 'English (LTR)' },
 ]
 
+const MIN_ZOOM = 0.5
+const MAX_ZOOM = 3
+const ZOOM_STEP = 0.25
+
+let pdfjsModulePromise = null
+
+function loadPdfjs() {
+  pdfjsModulePromise ??= import('pdfjs-dist').then((pdfjs) => {
+    pdfjs.GlobalWorkerOptions.workerSrc = pdfWorkerUrl
+    return pdfjs
+  })
+  return pdfjsModulePromise
+}
+
+function absolutizeCoverUrls(doc) {
+  const origin = API_ORIGIN.replace(/\/$/, '')
+  doc.querySelectorAll('[src], [href], image').forEach((element) => {
+    for (const attr of ['src', 'href', 'xlink:href']) {
+      const value = element.getAttribute(attr)
+      if (value && value.startsWith('/covers/')) {
+        element.setAttribute(attr, `${origin}${value}`)
+      }
+    }
+  })
+}
+
+function sanitizeReaderHtml(rawHtml) {
+  if (!rawHtml) return ''
+  try {
+    const doc = new DOMParser().parseFromString(rawHtml, 'text/html')
+    doc
+      .querySelectorAll(
+        'script, style, iframe, object, embed, form, input, button, textarea, select, link, meta, base',
+      )
+      .forEach((node) => node.remove())
+    doc.querySelectorAll('*').forEach((element) => {
+      for (const attr of Array.from(element.attributes)) {
+        const name = attr.name.toLowerCase()
+        if (name.startsWith('on') || name === 'srcdoc' || name === 'srcset') {
+          element.removeAttribute(attr.name)
+          continue
+        }
+        if (
+          (name === 'href' || name === 'src' || name === 'xlink:href') &&
+          /^\s*javascript:/i.test(attr.value)
+        ) {
+          element.removeAttribute(attr.name)
+        }
+      }
+      if (element.tagName === 'A') {
+        const href = element.getAttribute('href')
+        if (href && !href.startsWith('#')) element.removeAttribute('href')
+      }
+    })
+    absolutizeCoverUrls(doc)
+    return doc.body ? doc.body.innerHTML : ''
+  } catch {
+    return ''
+  }
+}
+
 function optionButtonClass(isActive) {
   return `flex-1 min-h-[48px] px-3 border-2 border-outline-strong rounded-sm font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary ${
     isActive ? 'bg-primary text-on-primary' : 'bg-surface-card text-on-surface'
   }`
+}
+
+function modeButtonClass(isActive) {
+  return `inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 border-2 border-outline-strong rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+    isActive
+      ? 'bg-primary hover:bg-primary-hover text-on-primary'
+      : 'bg-surface-card hover:bg-primary-container text-on-surface'
+  }`
+}
+
+function clampPage(page, total) {
+  const max = Math.max(1, Number(total) || 1)
+  const value = Math.round(Number(page) || 1)
+  return Math.min(max, Math.max(1, value))
 }
 
 export default function EbookReader() {
@@ -133,12 +206,41 @@ export default function EbookReader() {
 }
 
 function ReaderContent({ book }) {
-  const { announce } = useLibrary()
+  const { announce, updateBookProgress } = useLibrary()
+  const isPdf = String(book.format || '').toUpperCase() === 'PDF'
+  const savedLocation =
+    book.lastLocation && typeof book.lastLocation === 'object'
+      ? book.lastLocation
+      : null
+  const savedPage = useMemo(() => {
+    const fromLocation = Number(savedLocation?.page)
+    if (Number.isFinite(fromLocation) && fromLocation > 0) return Math.round(fromLocation)
+    const fromProgress = Number(book.currentPage)
+    return Number.isFinite(fromProgress) && fromProgress > 0 ? Math.round(fromProgress) : 1
+  }, [savedLocation, book.currentPage])
+  const savedScrollRatio = Number(savedLocation?.scrollRatio)
+  const initialScrollRatio = Number.isFinite(savedScrollRatio)
+    ? Math.min(1, Math.max(0, savedScrollRatio))
+    : 0
+
   const [currentLang, setCurrentLang] = useState(
     BOOK_CONTENT[book.language] ? book.language : 'ar',
   )
-  const [currentPage, setCurrentPage] = useState(book.currentPage || 1)
-  const [chapters, setChapters] = useState(null)
+  const [currentPage, setCurrentPage] = useState(savedPage)
+  const [content, setContent] = useState(null)
+  const [contentLoading, setContentLoading] = useState(true)
+  const [contentError, setContentError] = useState('')
+  const [pdfDoc, setPdfDoc] = useState(null)
+  const [pdfNumPages, setPdfNumPages] = useState(0)
+  const [pdfLoading, setPdfLoading] = useState(isPdf)
+  const [pdfError, setPdfError] = useState('')
+  const [pdfPageText, setPdfPageText] = useState({ page: 0, text: '' })
+  const [pdfMode, setPdfMode] = useState('original')
+  const [pdfOutline, setPdfOutline] = useState([])
+  const [zoom, setZoom] = useState(1)
+  const [invertCanvas, setInvertCanvas] = useState(false)
+  const [containerWidth, setContainerWidth] = useState(0)
+  const [resumeNotice, setResumeNotice] = useState('')
   const [tocOpen, setTocOpen] = useState(false)
   const [textPanelOpen, setTextPanelOpen] = useState(false)
   const [isPlaying, setIsPlaying] = useState(false)
@@ -148,48 +250,349 @@ function ReaderContent({ book }) {
   const [readerDyslexia, setReaderDyslexia] = useState(false)
   const [theme, setTheme] = useState('cream')
   const [liveMessage, setLiveMessage] = useState('')
-  const speechRef = useRef(null)
 
-  const activeLang = chapters
-    ? BOOK_CONTENT[book.language]
-      ? book.language
-      : 'ar'
-    : currentLang
-  const cfg = BOOK_CONTENT[activeLang]
-  const totalPages = chapters ? Math.max(1, chapters.length) : book.pages || 280
-  const apiChapter = chapters
-    ? chapters[Math.min(Math.max(currentPage - 1, 0), chapters.length - 1)]
-    : null
-  const chapterParagraphs = apiChapter?.text
-    ? apiChapter.text
+  const speechRef = useRef(null)
+  const canvasRef = useRef(null)
+  const canvasWrapRef = useRef(null)
+  const scrollRatioRef = useRef(initialScrollRatio)
+  const initialPageRef = useRef(savedPage)
+  const initialProgressRef = useRef(Number(book.progress) || 0)
+  const scrollTimerRef = useRef(null)
+  const latestRef = useRef({
+    page: savedPage,
+    total: 1,
+    scrollRatio: initialScrollRatio,
+  })
+
+  const chapters = useMemo(() => content?.chapters || [], [content])
+  const totalPages = isPdf
+    ? Math.max(1, pdfNumPages || Number(book.pages) || chapters.length || 280)
+    : Math.max(1, chapters.length || Number(book.pages) || 280)
+  const clampedPage = clampPage(currentPage, totalPages)
+  const hasRealContent = isPdf ? Boolean(pdfDoc) : chapters.length > 0
+  const activeLang = hasRealContent ? book.language : currentLang
+  const cfg = BOOK_CONTENT[activeLang] || BOOK_CONTENT.en
+
+  const apiChapter = !isPdf ? chapters[clampedPage - 1] : null
+  const pdfFallbackChapter = isPdf ? chapters[clampedPage - 1] : null
+  const apiChapterHtml = apiChapter?.html || ''
+  const activePdfPageText = pdfPageText.page === clampedPage ? pdfPageText.text : ''
+  const chapterTitle = isPdf ? `Page ${clampedPage}` : apiChapter?.title || cfg.chapter
+  const sanitizedChapterHtml = useMemo(
+    () => (apiChapterHtml ? sanitizeReaderHtml(apiChapterHtml) : ''),
+    [apiChapterHtml],
+  )
+  const parsedParagraphs = useMemo(() => {
+    if (isPdf) {
+      const text = activePdfPageText || pdfFallbackChapter?.text || ''
+      return text
         .split(/\n+/)
         .map((paragraph) => paragraph.trim())
         .filter(Boolean)
-    : []
-  const paragraphs =
-    chapterParagraphs.length > 0 ? chapterParagraphs : cfg.paragraphs
-  const chapterTitle = apiChapter?.title || cfg.chapter
+    }
+    const text = apiChapter?.text || ''
+    const fromText = text
+      .split(/\n+/)
+      .map((paragraph) => paragraph.trim())
+      .filter(Boolean)
+    return fromText.length > 0 ? fromText : cfg.paragraphs
+  }, [isPdf, activePdfPageText, pdfFallbackChapter, apiChapter, cfg.paragraphs])
+
+  const readableText = parsedParagraphs.join(' ')
 
   useEffect(() => {
     let cancelled = false
     async function loadContent() {
+      setContentLoading(true)
+      setContentError('')
       try {
-        const content = await fetchBookContent(book.id)
-        if (cancelled || content.chapters.length === 0) return
-        setChapters(content.chapters)
-        setCurrentPage((prev) => Math.min(prev, content.chapters.length))
+        const result = await fetchBookContent(book.id)
+        if (cancelled) return
+        setContent(result)
+        if (!isPdf && result.chapters.length > 0) {
+          const target = clampPage(initialPageRef.current, result.chapters.length)
+          setCurrentPage(target)
+          if (target > 1 || initialProgressRef.current > 0) {
+            const message = `تمت المتابعة من الصفحة ${target} / Resumed at Page ${target}`
+            setResumeNotice(message)
+            announce(message)
+          }
+          const ratio = scrollRatioRef.current
+          requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+              const max = document.documentElement.scrollHeight - window.innerHeight
+              if (max > 0 && ratio > 0) window.scrollTo(0, max * ratio)
+            })
+          })
+        }
       } catch (error) {
-        console.warn(
-          '[reader] content unavailable, using preview text:',
-          error.message,
-        )
+        if (cancelled) return
+        setContentError(error.message || 'content unavailable')
+        console.warn('[reader] content unavailable, using preview text:', error.message)
+      } finally {
+        if (!cancelled) setContentLoading(false)
       }
     }
     loadContent()
     return () => {
       cancelled = true
     }
-  }, [book.id])
+  }, [book.id, isPdf, announce])
+
+  useEffect(() => {
+    if (!isPdf) return undefined
+    let cancelled = false
+    let loadingTask = null
+    async function loadPdf() {
+      setPdfLoading(true)
+      setPdfError('')
+      try {
+        const pdfjs = await loadPdfjs()
+        if (cancelled) return
+        loadingTask = pdfjs.getDocument({ url: getBookFileUrl(book.id) })
+        const doc = await loadingTask.promise
+        if (cancelled) {
+          loadingTask.destroy().catch(() => {})
+          return
+        }
+        setPdfDoc(doc)
+        setPdfNumPages(doc.numPages || 0)
+        const target = clampPage(initialPageRef.current, doc.numPages || 1)
+        setCurrentPage(target)
+        if (target > 1 || initialProgressRef.current > 0) {
+          const message = `تمت المتابعة من الصفحة ${target} / Resumed at Page ${target}`
+          setResumeNotice(message)
+          announce(message)
+        }
+      } catch (error) {
+        if (cancelled) return
+        setPdfError(error?.message || 'Unable to load PDF file')
+      } finally {
+        if (!cancelled) setPdfLoading(false)
+      }
+    }
+    loadPdf()
+    return () => {
+      cancelled = true
+      if (loadingTask) loadingTask.destroy().catch(() => {})
+    }
+  }, [book.id, isPdf, announce])
+
+  useEffect(() => {
+    if (!isPdf || !pdfDoc) return undefined
+    let cancelled = false
+    async function loadOutline() {
+      try {
+        const outline = await pdfDoc.getOutline()
+        if (!outline || outline.length === 0) {
+          if (!cancelled) setPdfOutline([])
+          return
+        }
+        const items = []
+        async function resolvePage(dest) {
+          let explicit = dest
+          if (typeof explicit === 'string') explicit = await pdfDoc.getDestination(explicit)
+          if (!Array.isArray(explicit) || explicit.length === 0) return null
+          const ref = explicit[0]
+          if (typeof ref === 'number') return Math.round(ref) + 1
+          try {
+            return (await pdfDoc.getPageIndex(ref)) + 1
+          } catch {
+            return null
+          }
+        }
+        async function collect(entries) {
+          for (const entry of entries) {
+            if (!entry || items.length >= 100) continue
+            const page = await resolvePage(entry.dest)
+            if (page) items.push({ page, label: entry.title || `Page ${page}` })
+            if (Array.isArray(entry.items) && entry.items.length > 0) {
+              await collect(entry.items)
+            }
+          }
+        }
+        await collect(outline)
+        if (!cancelled) setPdfOutline(items)
+      } catch {
+        if (!cancelled) setPdfOutline([])
+      }
+    }
+    loadOutline()
+    return () => {
+      cancelled = true
+    }
+  }, [isPdf, pdfDoc])
+
+  useEffect(() => {
+    if (!resumeNotice) return undefined
+    const timer = setTimeout(() => setResumeNotice(''), 6500)
+    return () => clearTimeout(timer)
+  }, [resumeNotice])
+
+  useEffect(() => {
+    if (!isPdf) return undefined
+    const element = canvasWrapRef.current
+    if (!element) return undefined
+    const update = () => setContainerWidth(element.clientWidth)
+    update()
+    if (typeof ResizeObserver === 'undefined') {
+      window.addEventListener('resize', update)
+      return () => window.removeEventListener('resize', update)
+    }
+    const observer = new ResizeObserver(update)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [isPdf])
+
+  useEffect(() => {
+    if (!isPdf || pdfMode !== 'original' || !pdfDoc || !canvasRef.current) {
+      return undefined
+    }
+    let cancelled = false
+    let renderTask = null
+    const pageNumber = clampPage(currentPage, pdfDoc.numPages)
+    async function renderPage() {
+      try {
+        const page = await pdfDoc.getPage(pageNumber)
+        if (cancelled) return
+        const baseViewport = page.getViewport({ scale: 1 })
+        const available = Math.max(280, (containerWidth || 960) - 8)
+        const fitScale = available / baseViewport.width
+        const scale = Math.max(0.4, fitScale * zoom)
+        const viewport = page.getViewport({ scale })
+        const canvas = canvasRef.current
+        if (!canvas || cancelled) return
+        const outputScale = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3)
+        canvas.width = Math.max(1, Math.floor(viewport.width * outputScale))
+        canvas.height = Math.max(1, Math.floor(viewport.height * outputScale))
+        canvas.style.width = `${Math.floor(viewport.width)}px`
+        canvas.style.height = `${Math.floor(viewport.height)}px`
+        const context = canvas.getContext('2d')
+        if (!context) return
+        renderTask = page.render({
+          canvasContext: context,
+          viewport,
+          transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null,
+        })
+        await renderTask.promise
+      } catch (error) {
+        if (!cancelled && error?.name !== 'RenderingCancelledException') {
+          setPdfError(error?.message || 'Unable to render PDF page')
+        }
+      }
+    }
+    renderPage()
+    return () => {
+      cancelled = true
+      if (renderTask) {
+        try {
+          renderTask.cancel()
+        } catch {
+          /* render already finished */
+        }
+      }
+    }
+  }, [isPdf, pdfMode, pdfDoc, currentPage, zoom, containerWidth])
+
+  useEffect(() => {
+    if (!isPdf || !pdfDoc) return undefined
+    let cancelled = false
+    async function loadPageText() {
+      try {
+        const page = await pdfDoc.getPage(clampPage(currentPage, pdfDoc.numPages))
+        const textContent = await page.getTextContent()
+        if (cancelled) return
+        let text = ''
+        for (const item of textContent.items || []) {
+          if (typeof item.str === 'string') text += item.str
+          if (item.hasEOL) text += '\n'
+        }
+        setPdfPageText({
+          page: clampedPage,
+          text: text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim(),
+        })
+      } catch {
+        if (!cancelled) setPdfPageText({ page: clampedPage, text: '' })
+      }
+    }
+    loadPageText()
+    return () => {
+      cancelled = true
+    }
+  }, [isPdf, pdfDoc, currentPage, clampedPage])
+
+  useEffect(() => {
+    latestRef.current = {
+      page: clampedPage,
+      total: totalPages,
+      scrollRatio: scrollRatioRef.current,
+    }
+  })
+
+  const saveProgress = useCallback(
+    (overrides = {}) => {
+      const base = latestRef.current
+      const total = Math.max(1, Number(overrides.total ?? base.total) || 1)
+      const page = clampPage(overrides.page ?? base.page, total)
+      const progress = Math.round((page / total) * 100)
+      const scrollRatio =
+        typeof overrides.scrollRatio === 'number'
+          ? Math.min(1, Math.max(0, overrides.scrollRatio))
+          : base.scrollRatio
+      const lastLocation = {
+        page,
+        chapterIndex: page - 1,
+        scrollRatio,
+      }
+      latestRef.current = { page, total, scrollRatio }
+      updateBookProgress(book.id, {
+        progress,
+        currentPage: page,
+        lastLocation,
+      })
+    },
+    [book.id, updateBookProgress],
+  )
+
+  useEffect(() => {
+    if (isPdf || chapters.length === 0) return undefined
+    function handleScroll() {
+      const max = document.documentElement.scrollHeight - window.innerHeight
+      const ratio = max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0
+      scrollRatioRef.current = ratio
+      latestRef.current = { ...latestRef.current, scrollRatio: ratio }
+      if (scrollTimerRef.current) clearTimeout(scrollTimerRef.current)
+      scrollTimerRef.current = setTimeout(() => {
+        scrollTimerRef.current = null
+        saveProgress({ scrollRatio: ratio })
+      }, 600)
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', handleScroll)
+      if (scrollTimerRef.current) {
+        clearTimeout(scrollTimerRef.current)
+        scrollTimerRef.current = null
+        if (scrollRatioRef.current > 0) saveProgress({ scrollRatio: scrollRatioRef.current })
+      }
+    }
+  }, [isPdf, chapters.length, saveProgress])
+
+  useEffect(() => {
+    function handlePageHide() {
+      saveProgress()
+    }
+    function handleVisibility() {
+      if (document.visibilityState === 'hidden') saveProgress()
+    }
+    window.addEventListener('pagehide', handlePageHide)
+    document.addEventListener('visibilitychange', handleVisibility)
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide)
+      document.removeEventListener('visibilitychange', handleVisibility)
+      saveProgress()
+    }
+  }, [saveProgress])
 
   useEffect(() => {
     return () => {
@@ -220,7 +623,12 @@ function ReaderContent({ book }) {
       setLiveMessage('تم إيقاف القراءة الصوتية مؤقتًا.')
       return
     }
-    const utterance = new SpeechSynthesisUtterance(paragraphs.join(' '))
+    const text = readableText.trim()
+    if (!text) {
+      setLiveMessage('لا يوجد نص متاح للقراءة الصوتية في هذا الموضع.')
+      return
+    }
+    const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = cfg.ttsLang
     utterance.rate = SPEEDS[speedIndex].rate
     utterance.onend = () => setIsPlaying(false)
@@ -238,39 +646,69 @@ function ReaderContent({ book }) {
     setLiveMessage(`سرعة القراءة الصوتية: ${SPEEDS[next].label}`)
     if (isPlaying) {
       stopSpeech()
-      const utterance = new SpeechSynthesisUtterance(paragraphs.join(' '))
-      utterance.lang = cfg.ttsLang
-      utterance.rate = SPEEDS[next].rate
-      utterance.onend = () => setIsPlaying(false)
-      window.speechSynthesis.speak(utterance)
-      speechRef.current = utterance
-      setIsPlaying(true)
+      const text = readableText.trim()
+      if (text) {
+        const utterance = new SpeechSynthesisUtterance(text)
+        utterance.lang = cfg.ttsLang
+        utterance.rate = SPEEDS[next].rate
+        utterance.onend = () => setIsPlaying(false)
+        utterance.onerror = () => setIsPlaying(false)
+        window.speechSynthesis.cancel()
+        window.speechSynthesis.speak(utterance)
+        speechRef.current = utterance
+        setIsPlaying(true)
+      }
     }
   }
 
   function goToPage(page) {
-    const next = Math.max(1, Math.min(totalPages, page))
+    const next = clampPage(page, totalPages)
+    if (isPlaying) stopSpeech()
     setCurrentPage(next)
+    if (!isPdf) {
+      scrollRatioRef.current = 0
+      window.scrollTo(0, 0)
+    }
     const nextPercent = Math.round((next / totalPages) * 100)
     setLiveMessage(`${cfg.pagePrefix}${next}${cfg.pageOf}${totalPages} — ${nextPercent}%`)
-    updateProgress(book.id, nextPercent)
+    saveProgress({
+      page: next,
+      total: totalPages,
+      scrollRatio: isPdf ? latestRef.current.scrollRatio : 0,
+    })
   }
 
   function changePage(delta) {
-    goToPage(currentPage + delta)
+    goToPage(clampedPage + delta)
   }
 
-  const tocItems = chapters
-    ? chapters.map((chapter, index) => ({
+  function adjustZoom(delta) {
+    setZoom((prev) =>
+      Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round((prev + delta) * 100) / 100)),
+    )
+  }
+
+  const tocItems = useMemo(() => {
+    if (isPdf) {
+      if (pdfOutline.length > 0) return pdfOutline
+      return chapters.slice(0, 100).map((chapter, index) => ({
+        page: index + 1,
+        label: chapter.title || `Page ${index + 1}`,
+      }))
+    }
+    if (chapters.length > 0) {
+      return chapters.map((chapter, index) => ({
         page: index + 1,
         label: chapter.title || `القسم ${index + 1}`,
       }))
-    : [1, 2, 3].map((chapter) => ({
-        page: chapter,
-        label: `Chapter ${chapter} / الفصل ${chapter === 1 ? 'الأول' : chapter === 2 ? 'الثاني' : 'الثالث'}`,
-      }))
+    }
+    return [1, 2, 3].map((chapter) => ({
+      page: chapter,
+      label: `Chapter ${chapter} / الفصل ${chapter === 1 ? 'الأول' : chapter === 2 ? 'الثاني' : 'الثالث'}`,
+    }))
+  }, [isPdf, pdfOutline, chapters])
 
-  const percent = Math.round((currentPage / totalPages) * 100)
+  const percent = Math.round((clampedPage / totalPages) * 100)
   const readerClasses = [
     'reader-page min-h-screen bg-surface text-on-surface font-body antialiased flex flex-col',
     theme === 'sepia' ? 'theme-sepia' : '',
@@ -291,6 +729,19 @@ function ReaderContent({ book }) {
       >
         انتقل إلى نص القراءة
       </a>
+
+      {resumeNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-4 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-gutter-lg py-3 bg-primary text-on-primary border-2 border-outline-strong rounded-md shadow-lg flex items-center gap-gutter-sm font-label text-label-md text-center"
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
+            bookmark_added
+          </span>
+          <span dir="auto">{resumeNotice}</span>
+        </div>
+      ) : null}
 
       <header className="reader-surface bg-surface-card border-b-2 border-outline-strong sticky top-0 z-30">
         <div className="max-w-[1360px] mx-auto px-page-margin py-gutter-md flex flex-col gap-gutter-md">
@@ -365,6 +816,83 @@ function ReaderContent({ book }) {
             </div>
           </div>
 
+          {isPdf ? (
+            <div className="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-surface-container-high">
+              <div role="group" aria-label="وضع قراءة ملف PDF" className="flex flex-wrap items-stretch gap-gutter-sm">
+                <button
+                  type="button"
+                  aria-pressed={pdfMode === 'original'}
+                  onClick={() => setPdfMode('original')}
+                  className={modeButtonClass(pdfMode === 'original')}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
+                    picture_as_pdf
+                  </span>
+                  عرض الصفحة الأصلية / Original Page (Visual &amp; Charts)
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={pdfMode === 'accessible'}
+                  onClick={() => setPdfMode('accessible')}
+                  className={modeButtonClass(pdfMode === 'accessible')}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
+                    accessibility_new
+                  </span>
+                  وضع القراءة الميسرة / Accessible Text &amp; TTS
+                </button>
+              </div>
+
+              {pdfMode === 'original' ? (
+                <div role="group" aria-label="تكبير الصفحة وعرضها" className="flex flex-wrap items-center gap-gutter-xs">
+                  <button
+                    type="button"
+                    aria-label="تصغير الصفحة"
+                    onClick={() => adjustZoom(-ZOOM_STEP)}
+                    disabled={zoom <= MIN_ZOOM}
+                    className="inline-flex items-center justify-center min-w-[52px] min-h-[52px] px-3 bg-surface-card hover:bg-primary-container text-on-surface border-2 border-outline-strong rounded-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '26px' }} aria-hidden="true">
+                      zoom_out
+                    </span>
+                  </button>
+                  <span
+                    aria-live="polite"
+                    className="inline-flex items-center justify-center min-w-[64px] min-h-[52px] px-3 bg-surface-container text-on-surface border-2 border-outline-strong rounded-md font-mono text-mono-badge tabular-nums"
+                  >
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="تكبير الصفحة"
+                    onClick={() => adjustZoom(ZOOM_STEP)}
+                    disabled={zoom >= MAX_ZOOM}
+                    className="inline-flex items-center justify-center min-w-[52px] min-h-[52px] px-3 bg-surface-card hover:bg-primary-container text-on-surface border-2 border-outline-strong rounded-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '26px' }} aria-hidden="true">
+                      zoom_in
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={invertCanvas}
+                    onClick={() => setInvertCanvas((prev) => !prev)}
+                    className={`inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-md py-3 border-2 border-outline-strong rounded-md font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                      invertCanvas
+                        ? 'bg-primary text-on-primary'
+                        : 'bg-surface-card hover:bg-primary-container text-on-surface'
+                    }`}
+                  >
+                    <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
+                      contrast
+                    </span>
+                    عكس الألوان / Invert
+                  </button>
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+
           <div className="flex flex-wrap items-center justify-between gap-gutter-md pt-gutter-sm border-t border-surface-container-high">
             <div className="flex items-center gap-gutter-sm">
               <span className="font-label text-label-md text-on-surface-muted reader-muted">
@@ -377,9 +905,11 @@ function ReaderContent({ book }) {
               </span>
             </div>
 
-            {chapters ? (
+            {hasRealContent ? (
               <p className="font-label text-label-md text-on-surface-muted reader-muted">
-                النص مستخرج من الملف الأصلي بلغته المكتشفة.
+                {isPdf
+                  ? 'ملف PDF الأصلي يُعرض بصفحاته الحقيقية مع دعم الوضع الميسر.'
+                  : 'النص والصور مستخرجة من ملف EPUB الأصلي بلغته المكتشفة.'}
               </p>
             ) : (
               <nav aria-label="تبديل معاينة لغة الكتاب" className="flex flex-wrap items-center gap-gutter-xs">
@@ -410,36 +940,40 @@ function ReaderContent({ book }) {
             id="toc-panel"
             className="max-w-[1360px] mx-auto px-page-margin pb-gutter-lg border-t border-surface-container-high pt-gutter-md"
           >
-            <h2 className="font-title text-title-lg text-on-surface mb-gutter-sm">فصول الكتاب</h2>
-            <ul className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm">
-              {tocItems.map((item) => {
-                const isActive = chapters
-                  ? item.page === currentPage
-                  : item.page === 1
-                return (
-                  <li key={item.page}>
-                    <button
-                      type="button"
-                      aria-current={isActive ? 'page' : undefined}
-                      onClick={() => {
-                        if (chapters) {
-                          goToPage(item.page)
-                        } else {
-                          setLiveMessage(`تم الانتقال إلى الفصل ${item.page}.`)
-                        }
-                      }}
-                      className={`w-full text-start min-h-[48px] px-gutter-md py-2 border-2 rounded-md font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                        isActive
-                          ? 'bg-primary-container text-on-primary-container border-primary'
-                          : 'bg-surface-container hover:bg-primary-container text-on-surface border-outline-strong'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            <h2 className="font-title text-title-lg text-on-surface mb-gutter-sm">فهرس الكتاب</h2>
+            {tocItems.length > 0 ? (
+              <ul className="grid grid-cols-1 sm:grid-cols-3 gap-gutter-sm max-h-80 overflow-y-auto pe-1">
+                {tocItems.map((item) => {
+                  const isActive = item.page === clampedPage
+                  return (
+                    <li key={`${item.page}-${item.label}`}>
+                      <button
+                        type="button"
+                        aria-current={isActive ? 'page' : undefined}
+                        onClick={() => {
+                          if (hasRealContent || isPdf) {
+                            goToPage(item.page)
+                          } else {
+                            setLiveMessage(`تم الانتقال إلى الفصل ${item.page}.`)
+                          }
+                        }}
+                        className={`w-full text-start min-h-[48px] px-gutter-md py-2 border-2 rounded-md font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                          isActive
+                            ? 'bg-primary-container text-on-primary-container border-primary'
+                            : 'bg-surface-container hover:bg-primary-container text-on-surface border-outline-strong'
+                        }`}
+                      >
+                        {item.label}
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="font-body text-body-md text-on-surface-muted">
+                لا يتوفر فهرس لهذا الملف؛ استخدم أزرار الصفحات للتنقل.
+              </p>
+            )}
           </div>
         ) : null}
 
@@ -527,33 +1061,129 @@ function ReaderContent({ book }) {
         ) : null}
       </header>
 
-      <main
-        id="reading-page"
-        className="flex-1 w-full max-w-3xl mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg"
-      >
-        <article
-          dir={cfg.dir}
-          lang={cfg.lang}
-          className={`reader-surface ${cfg.fontClass} ${cfg.alignClass} bg-surface-card border-2 border-surface-container-high rounded-md p-gutter-xl flex flex-col gap-gutter-lg`}
+      {isPdf ? (
+        <main
+          id="reading-page"
+          className="flex-1 w-full max-w-[1200px] mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg"
         >
-          <header className="flex flex-col gap-gutter-xs pb-gutter-md border-b border-surface-container-high">
-            <span className="reader-muted font-label text-label-md text-on-surface-muted">
-              {book.title} — {book.author}
-            </span>
-            <h1 className="font-headline text-headline-lg text-on-surface">{chapterTitle}</h1>
-          </header>
+          {pdfMode === 'original' ? (
+            <section
+              aria-label={`صفحة PDF ${clampedPage} من ${totalPages}`}
+              className="flex flex-col gap-gutter-md items-center"
+            >
+              {pdfError && !pdfDoc ? (
+                <div
+                  role="alert"
+                  className="w-full bg-primary-container text-on-primary-container border-2 border-outline-strong rounded-md px-gutter-lg py-gutter-md font-body text-body-lg"
+                >
+                  تعذّر فتح ملف PDF الأصلي: {pdfError}. يمكنك التبديل إلى وضع القراءة الميسرة إن
+                  توفر النص.
+                </div>
+              ) : null}
+              <div
+                ref={canvasWrapRef}
+                className="reader-canvas-wrap w-full bg-surface-card border-2 border-outline-strong rounded-md p-gutter-md"
+              >
+                {pdfLoading && !pdfDoc ? (
+                  <p role="status" className="text-center font-body text-body-lg text-on-surface-muted py-gutter-xl">
+                    جارٍ تحميل صفحات PDF الأصلية...
+                  </p>
+                ) : null}
+                <canvas
+                  ref={canvasRef}
+                  role="img"
+                  aria-label={`صفحة ${clampedPage} من ${totalPages} من كتاب ${book.title}`}
+                  className="mx-auto block max-w-none rounded-sm bg-white"
+                  style={{
+                    filter: invertCanvas ? 'invert(1) hue-rotate(180deg)' : undefined,
+                    display: pdfDoc ? 'block' : 'none',
+                  }}
+                />
+              </div>
+              <p role="status" aria-live="polite" className="sr-only">
+                {`صفحة ${clampedPage} من ${totalPages}`}
+              </p>
+            </section>
+          ) : (
+            <article
+              dir={cfg.dir}
+              lang={cfg.lang}
+              className={`reader-surface ${cfg.fontClass} ${cfg.alignClass} bg-surface-card border-2 border-surface-container-high rounded-md p-gutter-xl flex flex-col gap-gutter-lg`}
+            >
+              <header className="flex flex-col gap-gutter-xs pb-gutter-md border-b border-surface-container-high">
+                <span className="reader-muted font-label text-label-md text-on-surface-muted">
+                  {book.title} — {book.author}
+                </span>
+                <h1 className="font-headline text-headline-lg text-on-surface">
+                  {isPdf ? `${cfg.pagePrefix}${clampedPage}` : chapterTitle}
+                </h1>
+              </header>
 
-          <div className="reader-prose text-on-surface flex flex-col gap-gutter-md text-pretty">
-            {paragraphs.map((paragraph, index) => (
-              <p key={`${apiChapter?.id || activeLang}-${index}`}>{paragraph}</p>
-            ))}
-          </div>
-        </article>
+              <div className="reader-prose text-on-surface flex flex-col gap-gutter-md text-pretty">
+                {contentLoading && parsedParagraphs.length === 0 ? (
+                  <p role="status" className="font-body text-body-lg text-on-surface-muted">
+                    جارٍ استخراج نص الصفحة...
+                  </p>
+                ) : parsedParagraphs.length > 0 ? (
+                  parsedParagraphs.map((paragraph, index) => (
+                    <p key={`pdf-${clampedPage}-${index}`}>{paragraph}</p>
+                  ))
+                ) : (
+                  <p className="font-body text-body-lg text-on-surface-muted">
+                    لا يوجد نص قابل للقراءة في هذه الصفحة. يمكنك العودة إلى العرض الأصلي لرؤية
+                    الصورة الكاملة.
+                  </p>
+                )}
+              </div>
+            </article>
+          )}
+        </main>
+      ) : (
+        <main
+          id="reading-page"
+          className="flex-1 w-full max-w-3xl mx-auto px-page-margin py-gutter-xl flex flex-col gap-gutter-lg"
+        >
+          <article
+            dir={cfg.dir}
+            lang={cfg.lang}
+            className={`reader-surface ${cfg.fontClass} ${cfg.alignClass} bg-surface-card border-2 border-surface-container-high rounded-md p-gutter-xl flex flex-col gap-gutter-lg`}
+          >
+            <header className="flex flex-col gap-gutter-xs pb-gutter-md border-b border-surface-container-high">
+              <span className="reader-muted font-label text-label-md text-on-surface-muted">
+                {book.title} — {book.author}
+              </span>
+              <h1 className="font-headline text-headline-lg text-on-surface">{chapterTitle}</h1>
+            </header>
 
-        <p role="status" aria-live="polite" className="sr-only">
-          {liveMessage}
-        </p>
-      </main>
+            {contentLoading && chapters.length === 0 ? (
+              <p role="status" className="font-body text-body-lg text-on-surface-muted">
+                جارٍ تحميل محتوى الكتاب...
+              </p>
+            ) : sanitizedChapterHtml ? (
+              <div
+                className="reader-prose epub-rich text-on-surface text-pretty"
+                dangerouslySetInnerHTML={{ __html: sanitizedChapterHtml }}
+              />
+            ) : (
+              <div className="reader-prose text-on-surface flex flex-col gap-gutter-md text-pretty">
+                {parsedParagraphs.map((paragraph, index) => (
+                  <p key={`${apiChapter?.id || activeLang}-${index}`}>{paragraph}</p>
+                ))}
+              </div>
+            )}
+          </article>
+
+          {contentError && chapters.length === 0 ? (
+            <p role="status" className="font-label text-label-md text-on-surface-muted">
+              تعذّر تحميل محتوى الكتاب الأصلي — يُعرض نص معاينة مؤقت.
+            </p>
+          ) : null}
+        </main>
+      )}
+
+      <p role="status" aria-live="polite" className="sr-only">
+        {liveMessage}
+      </p>
 
       <footer className="reader-surface bg-surface-card border-t-2 border-outline-strong sticky bottom-0 z-30">
         <div
@@ -563,7 +1193,7 @@ function ReaderContent({ book }) {
           <button
             type="button"
             onClick={() => changePage(-1)}
-            disabled={currentPage <= 1}
+            disabled={clampedPage <= 1}
             className="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-xl py-3 bg-surface-container hover:bg-primary-container text-on-surface hover:text-on-primary-container border-2 border-outline-strong rounded-md font-label text-label-lg shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-50"
           >
             <span className="material-symbols-outlined" style={{ fontSize: '26px' }} aria-hidden="true">
@@ -576,7 +1206,7 @@ function ReaderContent({ book }) {
             <div className="flex items-center justify-between gap-gutter-sm">
               <span className="font-title text-title-md text-on-surface tabular-nums">
                 {cfg.pagePrefix}
-                {currentPage}
+                {clampedPage}
                 {cfg.pageOf}
                 {totalPages}
               </span>
@@ -585,7 +1215,7 @@ function ReaderContent({ book }) {
             <div
               role="progressbar"
               aria-label="تقدم القراءة"
-              aria-valuenow={currentPage}
+              aria-valuenow={clampedPage}
               aria-valuemin={1}
               aria-valuemax={totalPages}
               className="w-full h-5 bg-surface-container border-2 border-outline-strong rounded-full overflow-hidden p-0.5"
@@ -597,7 +1227,7 @@ function ReaderContent({ book }) {
           <button
             type="button"
             onClick={() => changePage(1)}
-            disabled={currentPage >= totalPages}
+            disabled={clampedPage >= totalPages}
             className="inline-flex items-center justify-center gap-gutter-sm min-h-[56px] px-gutter-xl py-3 bg-primary hover:bg-primary-hover text-on-primary rounded-md font-label text-label-lg shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong disabled:opacity-50"
           >
             {cfg.nextLabel}

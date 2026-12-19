@@ -24,6 +24,18 @@ function resolveCoverUrl(cover) {
   return `${API_ORIGIN}${cover.startsWith('/') ? '' : '/'}${cover}`
 }
 
+function parseLastLocation(raw) {
+  const candidate = raw ?? null
+  if (!candidate) return null
+  if (typeof candidate === 'object') return candidate
+  try {
+    const parsed = JSON.parse(candidate)
+    return parsed && typeof parsed === 'object' ? parsed : null
+  } catch {
+    return null
+  }
+}
+
 function normalizeBook(raw) {
   if (!raw || typeof raw !== 'object') return raw
   const authors = Array.isArray(raw.authors)
@@ -31,6 +43,16 @@ function normalizeBook(raw) {
     : raw.author
       ? [raw.author]
       : []
+  const lastLocation = parseLastLocation(raw.lastLocation ?? raw.last_location)
+  const progress = Math.min(
+    100,
+    Math.max(0, Number(raw.progress ?? raw.reading_progress) || 0),
+  )
+  const savedPage = Number(lastLocation?.page)
+  const currentPage =
+    Number.isFinite(savedPage) && savedPage > 0
+      ? Math.round(savedPage)
+      : Number(raw.currentPage) || 1
   return {
     ...raw,
     author: raw.author || authors.join(' | '),
@@ -42,11 +64,16 @@ function normalizeBook(raw) {
     year: raw.year ?? null,
     fileSize: raw.fileSize || '0 KB',
     isbn: raw.isbn || '',
-    progress: Number(raw.progress) || 0,
+    progress,
     pages: Number(raw.pages) || 0,
-    currentPage: Number(raw.currentPage) || 1,
+    currentPage,
+    lastLocation,
     shelfId: raw.shelfId ?? null,
   }
+}
+
+export function getBookFileUrl(id) {
+  return `${API_BASE_URL}/books/${encodeURIComponent(id)}/file`
 }
 
 function normalizeShelf(raw) {
@@ -510,16 +537,28 @@ export async function moveBookToShelf(bookId, shelfId) {
   }
 }
 
-export async function updateProgress(bookId, progress) {
+export async function updateProgress(bookId, progress, lastLocation = null) {
+  const clamped = Math.min(100, Math.max(0, Number(progress) || 0))
+  const payload = { reading_progress: clamped, progress: clamped }
+  if (lastLocation && typeof lastLocation === 'object') {
+    payload.last_location = lastLocation
+  }
   try {
     const { data } = await api.patch(
       `/books/${encodeURIComponent(bookId)}/progress`,
-      { progress },
+      payload,
     )
     return data
   } catch (error) {
     console.warn('[api] updateProgress failed:', error.message)
-    return { success: false, bookId, progress, error: error.message, offline: true }
+    return {
+      success: false,
+      bookId,
+      progress: clamped,
+      last_location: lastLocation,
+      error: error.message,
+      offline: true,
+    }
   }
 }
 
