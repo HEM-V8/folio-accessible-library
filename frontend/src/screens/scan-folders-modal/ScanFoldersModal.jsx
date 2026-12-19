@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLibrary } from '../../context/LibraryContext'
 import { scanFolders } from '../../services/api'
+import { useKeyboardNavigation } from '../../utils/hof/withKeyboardNavigation'
 
 const focusRing =
   'focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary'
@@ -15,19 +16,16 @@ export default function ScanFoldersModal() {
   const inputRef = useRef(null)
   const requestIdRef = useRef(0)
 
-  useEffect(() => {
-    if (!isScanModalOpen) return undefined
-    function onKeyDown(event) {
-      if (event.key === 'Escape') {
-        requestIdRef.current += 1
-        setIsScanning(false)
-        setResult(null)
-        closeScanModal()
-      }
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [isScanModalOpen, closeScanModal])
+  useKeyboardNavigation({
+    enabled: isScanModalOpen,
+    target: 'window',
+    onClose: () => {
+      requestIdRef.current += 1
+      setIsScanning(false)
+      setResult(null)
+      closeScanModal()
+    },
+  })
 
   if (!isScanModalOpen) return null
 

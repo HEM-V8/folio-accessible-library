@@ -26,7 +26,7 @@ app.use(
   }),
 )
 app.use(express.json({ limit: '1mb' }))
-app.use('/covers', express.static(COVERS_DIR, { maxAge: '1d' }))
+app.use('/covers', express.static(COVERS_DIR, { maxAge: '7d', immutable: true }))
 
 app.get('/api/health', (req, res) => {
   const books = db.prepare('SELECT COUNT(*) AS count FROM books').get().count

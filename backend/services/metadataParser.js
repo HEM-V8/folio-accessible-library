@@ -1,6 +1,7 @@
 import crypto from 'node:crypto'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
+import { createFormatPipeline } from '../utils/hof/createFormatPipeline.js'
 
 let epubModulePromise = null
 let pdfParseModulePromise = null
@@ -732,19 +733,27 @@ async function parseGenericFile(filePath, format, { fileHash, coversDir }) {
   }
 }
 
-export async function extractMetadata(filePath, { fileHash, coversDir }) {
-  const ext = path.extname(filePath).toLowerCase()
-  const format = FORMAT_BY_EXTENSION[ext] || 'EPUB'
-  try {
-    if (format === 'EPUB') return await parseEpub(filePath, { fileHash, coversDir })
-    if (format === 'PDF') return await parsePdf(filePath, { fileHash, coversDir })
-    return await parseGenericFile(filePath, format, { fileHash, coversDir })
-  } catch (error) {
+function parseGenericFormat(filePath, context) {
+  return parseGenericFile(filePath, context.format, context)
+}
+
+const formatPipeline = createFormatPipeline({
+  formatByExtension: FORMAT_BY_EXTENSION,
+  fallbackFormat: 'EPUB',
+  fallbackHandler: parseGenericFormat,
+  onError: (error, { filePath }) => {
     console.warn(
       `[metadata] Failed to parse metadata for ${path.basename(filePath)} (${error.message}); using filename fallback.`,
     )
-    return parseGenericFile(filePath, format, { fileHash, coversDir })
-  }
+  },
+})
+  .registerFormat('EPUB', (filePath, context) => parseEpub(filePath, context))
+  .registerFormat('PDF', (filePath, context) => parsePdf(filePath, context))
+  .registerFormat('MOBI', parseGenericFormat)
+  .registerFormat('AZW3', parseGenericFormat)
+
+export async function extractMetadata(filePath, { fileHash, coversDir } = {}) {
+  return formatPipeline.extract(filePath, { fileHash, coversDir })
 }
 
 function splitLongText(text, chunkSize) {
@@ -841,6 +850,6 @@ export async function extractBookContent(
   return { pages: 0, chapters: [] }
 }
 
-function formatFromPath(filePath) {
-  return FORMAT_BY_EXTENSION[path.extname(filePath).toLowerCase()] || 'EPUB'
+export function formatFromPath(filePath) {
+  return formatPipeline.resolveFormat(filePath)
 }

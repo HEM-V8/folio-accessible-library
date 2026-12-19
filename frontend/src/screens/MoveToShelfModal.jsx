@@ -1,17 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { useLibrary } from '../context/LibraryContext'
+import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 export default function MoveToShelfModal() {
   const { moveModalBook, closeMoveModal } = useLibrary()
 
-  useEffect(() => {
-    if (!moveModalBook) return undefined
-    function onKeyDown(event) {
-      if (event.key === 'Escape') closeMoveModal()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [moveModalBook, closeMoveModal])
+  useKeyboardNavigation({
+    enabled: Boolean(moveModalBook),
+    target: 'window',
+    onClose: closeMoveModal,
+  })
 
   if (!moveModalBook) return null
 

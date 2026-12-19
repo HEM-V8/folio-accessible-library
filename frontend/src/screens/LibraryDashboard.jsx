@@ -32,10 +32,11 @@ export default function LibraryDashboard() {
             aria-label="شبكة الكتب"
             className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-lg items-stretch"
           >
-            {filteredBooks.map((book) => (
+            {filteredBooks.map((book, index) => (
               <BookCard
                 key={book.id}
                 book={book}
+                priority={index < 4}
                 onDetails={openDetailsDrawer}
                 onMove={openMoveModal}
               />

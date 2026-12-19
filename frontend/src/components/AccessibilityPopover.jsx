@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAccessibility } from '../context/AccessibilityContext'
+import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 const popoverShadow =
   'shadow-[0_18px_40px_-12px_rgba(30,41,59,0.14),0_2px_8px_-2px_rgba(30,41,59,0.06)]'
@@ -66,18 +67,17 @@ export default function AccessibilityPopover({
     function handlePointerDown(event) {
       if (!rootRef.current?.contains(event.target)) setOpen(false)
     }
-    function handleKeyDown(event) {
-      if (event.key !== 'Escape') return
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => document.removeEventListener('pointerdown', handlePointerDown)
+  }, [open])
+
+  useKeyboardNavigation({
+    enabled: open,
+    onClose: () => {
       setOpen(false)
       triggerRef.current?.focus()
-    }
-    document.addEventListener('pointerdown', handlePointerDown)
-    document.addEventListener('keydown', handleKeyDown)
-    return () => {
-      document.removeEventListener('pointerdown', handlePointerDown)
-      document.removeEventListener('keydown', handleKeyDown)
-    }
-  }, [open])
+    },
+  })
 
   function changeFont(direction) {
     if (direction > 0 && fontScale < 150) {

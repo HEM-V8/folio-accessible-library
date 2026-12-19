@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLibrary } from '../context/LibraryContext'
+import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 const LANGUAGE_LABELS = {
   ar: 'العربية',
@@ -73,41 +74,18 @@ function DrawerPanel({
     document.body.style.overflow = 'hidden'
     const focusTimer = window.setTimeout(() => closeRef.current?.focus(), 0)
 
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') {
-        event.preventDefault()
-        closeDetailsDrawer()
-        return
-      }
-      if (event.key !== 'Tab') return
-      const panel = panelRef.current
-      if (!panel) return
-      const focusable = Array.from(
-        panel.querySelectorAll(
-          'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
-        ),
-      ).filter((element) => element.offsetParent !== null)
-      if (focusable.length === 0) return
-      const first = focusable[0]
-      const last = focusable[focusable.length - 1]
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault()
-        last.focus()
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault()
-        first.focus()
-      }
-    }
-
-    document.addEventListener('keydown', handleKeyDown)
     return () => {
       window.clearTimeout(focusTimer)
-      document.removeEventListener('keydown', handleKeyDown)
       document.body.style.overflow = previousOverflow
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
       if (previousFocus instanceof HTMLElement) previousFocus.focus()
     }
-  }, [closeDetailsDrawer])
+  }, [])
+
+  useKeyboardNavigation({
+    onClose: closeDetailsDrawer,
+    trapFocusRef: panelRef,
+  })
 
   useEffect(() => {
     if (editing) titleInputRef.current?.focus()

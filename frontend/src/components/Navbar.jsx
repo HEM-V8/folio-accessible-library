@@ -110,7 +110,7 @@ export default function Navbar() {
           <div
             role="group"
             aria-label="طريقة العرض"
-            className="inline-flex items-center bg-surface-card rounded-full gap-0.5 shadow-sm"
+            className="arch-view-toggle inline-flex items-center rounded-full gap-0.5 p-0.5"
           >
             <button
               type="button"
@@ -118,7 +118,7 @@ export default function Navbar() {
               aria-pressed={isShelves}
               onClick={() => navigate('/shelves')}
               className={`${pillButton} ${
-                isShelves ? 'arch-teal-btn' : 'arch-ink hover:bg-surface-container'
+                isShelves ? 'arch-view-toggle-active' : 'arch-view-toggle-inactive'
               }`}
             >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
@@ -132,7 +132,7 @@ export default function Navbar() {
               aria-pressed={!isShelves}
               onClick={() => navigate('/')}
               className={`${pillButton} ${
-                !isShelves ? 'arch-teal-btn' : 'arch-ink hover:bg-surface-container'
+                !isShelves ? 'arch-view-toggle-active' : 'arch-view-toggle-inactive'
               }`}
             >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">

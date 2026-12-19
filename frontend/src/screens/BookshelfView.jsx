@@ -1,18 +1,22 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLibrary } from '../context/LibraryContext'
+import { createTierPartitioner, pipe } from '../utils/hof/collectionPipelines'
+import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 const BOOKS_PER_TIER = 5
+const partitionTiers = createTierPartitioner(BOOKS_PER_TIER)
 
-function chunk(items, size) {
-  const result = []
-  for (let i = 0; i < items.length; i += size) {
-    result.push(items.slice(i, i + size))
-  }
-  return result
-}
+const buildShelfSections = pipe((shelfList, context) =>
+  shelfList.map((shelf) => {
+    const books = context.booksByShelf(shelf.id)
+    const expanded = context.expandedShelves[shelf.id] !== false
+    const { tiers, visibleTiers } = partitionTiers.visible(books, expanded)
+    return { shelf, books, tiers, expanded, visibleTiers }
+  }),
+)
 
-function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails }) {
+function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails, priority = false }) {
   const navigate = useNavigate()
   const { announce } = useLibrary()
   const [imageFailed, setImageFailed] = useState(false)
@@ -49,9 +53,11 @@ function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails }) 
               src={book.cover}
               alt=""
               draggable="false"
+              loading="lazy"
+              decoding="async"
+              fetchPriority={priority ? 'high' : undefined}
               onError={() => setImageFailed(true)}
               className="w-full h-full object-cover pointer-events-none"
-              loading="lazy"
             />
           ) : (
             <span
@@ -100,9 +106,28 @@ export default function BookshelfView() {
   const [createOpen, setCreateOpen] = useState(false)
   const [newShelfName, setNewShelfName] = useState('')
 
-  function isShelfExpanded(shelfId) {
-    return expandedShelves[shelfId] !== false
-  }
+  const shelfSections = useMemo(
+    () => buildShelfSections(shelves, { booksByShelf, expandedShelves }),
+    [shelves, booksByShelf, expandedShelves],
+  )
+
+  const priorityCoverIds = useMemo(() => {
+    const ids = new Set()
+    for (const section of shelfSections) {
+      for (const tier of section.visibleTiers) {
+        for (const book of tier) {
+          if (ids.size >= 4) return ids
+          ids.add(book.id)
+        }
+      }
+    }
+    return ids
+  }, [shelfSections])
+
+  useKeyboardNavigation({
+    enabled: createOpen,
+    onClose: () => setCreateOpen(false),
+  })
 
   function toggleShelf(shelfId) {
     setExpandedShelves((prev) => ({
@@ -217,36 +242,33 @@ export default function BookshelfView() {
           </div>
         ) : (
           <div className="flex flex-col gap-16">
-            {shelves.map((shelf, shelfIndex) => {
-              const shelfBooks = booksByShelf(shelf.id)
-              const tiers = chunk(shelfBooks, BOOKS_PER_TIER)
-              const expanded = isShelfExpanded(shelf.id)
-              const visibleTiers = expanded ? tiers : tiers.slice(0, 1)
-              const isDropActive = dragOverShelfId === shelf.id
-              const isArabicShelf = shelf.direction === 'rtl'
+            {shelfSections.map(
+              ({ shelf, books: shelfBooks, tiers, expanded, visibleTiers }, shelfIndex) => {
+                const isDropActive = dragOverShelfId === shelf.id
+                const isArabicShelf = shelf.direction === 'rtl'
 
-              return (
-                <section
-                  key={shelf.id}
-                  aria-labelledby={`shelf-${shelf.id}-heading`}
-                  className="flex flex-col"
-                  onDragOver={(event) => handleDragOver(event, shelf.id)}
-                  onDragLeave={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget)) {
-                      setDragOverShelfId((prev) => (prev === shelf.id ? null : prev))
-                    }
-                  }}
-                  onDrop={(event) => handleDrop(event, shelf)}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-gutter-md mb-gutter-xl">
-                    <div className="flex flex-wrap items-center gap-gutter-md">
-                      <h2
-                        id={`shelf-${shelf.id}-heading`}
-                        dir={shelf.direction}
-                        className={`font-headline text-headline-lg arch-ink ${
-                          isArabicShelf ? 'lang-ar' : 'lang-latin'
-                        }`}
-                      >
+                return (
+                  <section
+                    key={shelf.id}
+                    aria-labelledby={`shelf-${shelf.id}-heading`}
+                    className="flex flex-col"
+                    onDragOver={(event) => handleDragOver(event, shelf.id)}
+                    onDragLeave={(event) => {
+                      if (!event.currentTarget.contains(event.relatedTarget)) {
+                        setDragOverShelfId((prev) => (prev === shelf.id ? null : prev))
+                      }
+                    }}
+                    onDrop={(event) => handleDrop(event, shelf)}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-gutter-md mb-gutter-xl">
+                      <div className="flex flex-wrap items-center gap-gutter-md">
+                        <h2
+                          id={`shelf-${shelf.id}-heading`}
+                          dir={shelf.direction}
+                          className={`font-headline text-headline-lg arch-ink ${
+                            isArabicShelf ? 'lang-ar' : 'lang-latin'
+                          }`}
+                        >
                         {shelf.name}
                       </h2>
                       <span className="arch-soft-pill inline-flex items-center px-3 py-1 rounded-full font-mono text-mono-badge tabular-nums">
@@ -339,6 +361,7 @@ export default function BookshelfView() {
                                 key={book.id}
                                 book={book}
                                 isDragging={draggingBookId === book.id}
+                                priority={priorityCoverIds.has(book.id)}
                                 onDragStart={handleDragStart}
                                 onDragEnd={handleDragEnd}
                                 onDetails={openDetailsDrawer}
@@ -372,8 +395,9 @@ export default function BookshelfView() {
                     )}
                   </div>
                 </section>
-              )
-            })}
+                )
+              },
+            )}
           </div>
         )}
       </main>
@@ -381,9 +405,6 @@ export default function BookshelfView() {
       {createOpen ? (
         <div
           className="fixed inset-0 z-50 bg-dark-slate/60 flex items-center justify-center p-gutter-lg"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') setCreateOpen(false)
-          }}
           onClick={(event) => {
             if (event.target === event.currentTarget) setCreateOpen(false)
           }}

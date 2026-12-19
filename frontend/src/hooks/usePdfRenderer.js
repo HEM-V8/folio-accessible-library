@@ -3,6 +3,9 @@ import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 export const DEFAULT_PDF_ZOOM = 1
 
+const PDFJS_ASSET_BASE_URL = `${import.meta.env.BASE_URL.replace(/\/?$/, '/')}pdfjs/`
+const MAX_CANVAS_AREA = 16_777_216
+
 let pdfjsModulePromise = null
 
 function loadPdfjs() {
@@ -28,6 +31,13 @@ function measureContentWidth(element) {
   return Math.max(0, element.clientWidth - horizontalPadding)
 }
 
+function resolveOutputScale(viewport) {
+  const pixelRatio = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3)
+  const area = viewport.width * viewport.height
+  if (!(area > 0)) return pixelRatio
+  return Math.min(pixelRatio, Math.max(Math.sqrt(MAX_CANVAS_AREA / area), 0.25))
+}
+
 export default function usePdfRenderer({
   enabled = false,
   url = '',
@@ -46,6 +56,7 @@ export default function usePdfRenderer({
   const [pageText, setPageText] = useState({ page: 0, text: '' })
   const [containerWidth, setContainerWidth] = useState(0)
   const onLoadedRef = useRef(onLoaded)
+  const renderTaskRef = useRef(null)
 
   useEffect(() => {
     onLoadedRef.current = onLoaded
@@ -61,7 +72,14 @@ export default function usePdfRenderer({
       try {
         const pdfjs = await loadPdfjs()
         if (cancelled) return
-        loadingTask = pdfjs.getDocument({ url })
+        loadingTask = pdfjs.getDocument({
+          url,
+          cMapUrl: `${PDFJS_ASSET_BASE_URL}cmaps/`,
+          cMapPacked: true,
+          standardFontDataUrl: `${PDFJS_ASSET_BASE_URL}standard_fonts/`,
+          wasmUrl: `${PDFJS_ASSET_BASE_URL}wasm/`,
+          iccUrl: `${PDFJS_ASSET_BASE_URL}iccs/`,
+        })
         const doc = await loadingTask.promise
         if (cancelled) {
           loadingTask.destroy().catch(() => {})
@@ -152,8 +170,27 @@ export default function usePdfRenderer({
     let cancelled = false
     let renderTask = null
     const pageNumber = clampPage(currentPage, pdfDoc.numPages)
+
+    async function cancelActiveRender() {
+      const activeTask = renderTaskRef.current
+      if (!activeTask) return
+      renderTaskRef.current = null
+      try {
+        activeTask.cancel()
+      } catch {
+        /* render already finished */
+      }
+      try {
+        await activeTask.promise
+      } catch {
+        /* cancellation rejection is expected */
+      }
+    }
+
     async function renderPage() {
       try {
+        await cancelActiveRender()
+        if (cancelled) return
         const page = await pdfDoc.getPage(pageNumber)
         if (cancelled) return
         const baseViewport = page.getViewport({ scale: 1 })
@@ -163,11 +200,12 @@ export default function usePdfRenderer({
         const viewport = page.getViewport({ scale })
         const canvas = canvasRef.current
         if (!canvas || cancelled) return
-        const outputScale = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3)
+        const outputScale = resolveOutputScale(viewport)
         canvas.width = Math.max(1, Math.floor(viewport.width * outputScale))
         canvas.height = Math.max(1, Math.floor(viewport.height * outputScale))
         canvas.style.width = `${Math.floor(viewport.width)}px`
-        canvas.style.height = `${Math.floor(viewport.height)}px`
+        canvas.style.height = 'auto'
+        canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`
         const context = canvas.getContext('2d')
         if (!context) return
         renderTask = page.render({
@@ -175,13 +213,17 @@ export default function usePdfRenderer({
           viewport,
           transform: outputScale !== 1 ? [outputScale, 0, 0, outputScale, 0, 0] : null,
         })
+        renderTaskRef.current = renderTask
         await renderTask.promise
       } catch (renderError) {
         if (!cancelled && renderError?.name !== 'RenderingCancelledException') {
           setError(renderError?.message || 'Unable to render PDF page')
         }
+      } finally {
+        if (renderTaskRef.current === renderTask) renderTaskRef.current = null
       }
     }
+
     renderPage()
     return () => {
       cancelled = true

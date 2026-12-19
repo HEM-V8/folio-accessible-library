@@ -8,8 +8,20 @@ import {
   updateBookMetadata as apiUpdateBookMetadata,
   updateProgress as apiUpdateProgress,
 } from '../services/api'
+import { composePredicates, pipe } from '../utils/hof/collectionPipelines'
 
 const LibraryContext = createContext(null)
+
+function createSearchPredicate(query) {
+  const normalized = String(query || '').trim().toLowerCase()
+  if (!normalized) return null
+  return composePredicates(
+    (book) => String(book.title || '').toLowerCase().includes(normalized),
+    (book) => String(book.author || '').toLowerCase().includes(normalized),
+    (book) => String(book.format || '').toLowerCase().includes(normalized),
+    (book) => String(book.language || '').toLowerCase().includes(normalized),
+  )
+}
 
 export function LibraryProvider({ children }) {
   const [books, setBooks] = useState([])
@@ -37,6 +49,8 @@ export function LibraryProvider({ children }) {
   }, [])
 
   const refreshLibrary = useCallback(async () => {
+    fetchBooks.clearCache?.()
+    fetchShelves.clearCache?.()
     const [loadedBooks, loadedShelves] = await Promise.all([
       fetchBooks(),
       fetchShelves(),
@@ -64,15 +78,10 @@ export function LibraryProvider({ children }) {
   const closeDetailsDrawer = useCallback(() => setDetailsBook(null), [])
 
   const filteredBooks = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    if (!query) return books
-    return books.filter(
-      (book) =>
-        book.title.toLowerCase().includes(query) ||
-        book.author.toLowerCase().includes(query) ||
-        book.format.toLowerCase().includes(query) ||
-        book.language.toLowerCase().includes(query),
-    )
+    const predicate = createSearchPredicate(searchQuery)
+    return pipe((items) =>
+      predicate ? items.filter(predicate) : items,
+    )(books)
   }, [books, searchQuery])
 
   const booksByShelf = useCallback(
@@ -96,11 +105,7 @@ export function LibraryProvider({ children }) {
             : book,
         ),
       )
-      try {
-        await apiUpdateProgress(bookId, clamped, lastLocation ?? null)
-      } catch {
-        /* offline-first: local state already updated */
-      }
+      await apiUpdateProgress(bookId, clamped, lastLocation ?? null)
     },
     [],
   )
@@ -135,11 +140,7 @@ export function LibraryProvider({ children }) {
     if (shelf) {
       announce(`تم نقل الكتاب إلى رف «${shelf.name}».`)
     }
-    try {
-      await apiMoveBookToShelf(bookId, shelfId)
-    } catch {
-      /* offline-first: local state already updated */
-    }
+    await apiMoveBookToShelf(bookId, shelfId)
   }, [shelves, announce])
 
   const addShelf = useCallback(async (name) => {

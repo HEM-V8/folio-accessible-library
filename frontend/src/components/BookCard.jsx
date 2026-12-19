@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLibrary } from '../context/LibraryContext'
 
-export default function BookCard({ book, onMove, onDetails }) {
+export default function BookCard({ book, onMove, onDetails, priority = false }) {
   const navigate = useNavigate()
   const { announce } = useLibrary()
   const [imageFailed, setImageFailed] = useState(false)
@@ -34,6 +34,7 @@ export default function BookCard({ book, onMove, onDetails }) {
               alt={`غلاف كتاب ${title}`}
               loading="lazy"
               decoding="async"
+              fetchPriority={priority ? 'high' : undefined}
               onError={() => setImageFailed(true)}
               className="archive-photo w-full h-full object-cover"
             />

@@ -5,6 +5,7 @@ import { useLibrary } from '../context/LibraryContext'
 import usePdfRenderer, { DEFAULT_PDF_ZOOM } from '../hooks/usePdfRenderer'
 import useTextToSpeech from '../hooks/useTextToSpeech'
 import { API_ORIGIN, fetchBookContent, getBookFileUrl } from '../services/api'
+import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 const BOOK_CONTENT = {
   ar: {
@@ -379,14 +380,10 @@ function ReaderContent({ book }) {
     return () => clearTimeout(timer)
   }, [resumeNotice])
 
-  useEffect(() => {
-    if (!tocOpen) return undefined
-    function handleKeyDown(event) {
-      if (event.key === 'Escape') setTocOpen(false)
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [tocOpen])
+  useKeyboardNavigation({
+    enabled: tocOpen,
+    onClose: () => setTocOpen(false),
+  })
 
   useEffect(() => {
     latestRef.current = {
@@ -501,26 +498,49 @@ function ReaderContent({ book }) {
     if (started) setLiveMessage(cfg.ttsText)
   }
 
-  function goToPage(page) {
-    const next = clampPage(page, totalPages)
-    if (tts.isSpeaking) tts.stop()
-    setCurrentPage(next)
-    if (!isPdf) {
-      scrollRatioRef.current = 0
-      window.scrollTo(0, 0)
-    }
-    const nextPercent = Math.round((next / totalPages) * 100)
-    setLiveMessage(`${cfg.pagePrefix}${next}${cfg.pageOf}${totalPages} — ${nextPercent}%`)
-    saveProgress({
-      page: next,
-      total: totalPages,
-      scrollRatio: isPdf ? latestRef.current.scrollRatio : 0,
-    })
-  }
+  const { isSpeaking: isTtsSpeaking, stop: stopTts } = tts
 
-  function changePage(delta) {
-    goToPage(clampedPage + delta)
-  }
+  const goToPage = useCallback(
+    (page) => {
+      const next = clampPage(page, totalPages)
+      if (isTtsSpeaking) stopTts()
+      setCurrentPage(next)
+      if (!isPdf) {
+        scrollRatioRef.current = 0
+        window.scrollTo(0, 0)
+      }
+      const nextPercent = Math.round((next / totalPages) * 100)
+      setLiveMessage(`${cfg.pagePrefix}${next}${cfg.pageOf}${totalPages} — ${nextPercent}%`)
+      saveProgress({
+        page: next,
+        total: totalPages,
+        scrollRatio: isPdf ? latestRef.current.scrollRatio : 0,
+      })
+    },
+    [
+      cfg.pageOf,
+      cfg.pagePrefix,
+      isPdf,
+      isTtsSpeaking,
+      saveProgress,
+      stopTts,
+      totalPages,
+    ],
+  )
+
+  const changePage = useCallback(
+    (delta) => {
+      goToPage(clampedPage + delta)
+    },
+    [clampedPage, goToPage],
+  )
+
+  useKeyboardNavigation({
+    target: 'window',
+    isRtl: cfg.dir === 'rtl',
+    onNext: () => changePage(1),
+    onPrev: () => changePage(-1),
+  })
 
   function adjustZoom(delta) {
     const nextZoom = Math.min(
@@ -885,54 +905,49 @@ function ReaderContent({ book }) {
         {liveMessage}
       </p>
 
-      <footer className="w-full max-w-[820px] mx-auto px-page-margin pb-8 pt-2">
-        <div dir={cfg.dir} className="flex items-center justify-between gap-gutter-md">
-          <button
-            type="button"
-            aria-label={cfg.prevLabel}
-            onClick={() => changePage(-1)}
-            disabled={clampedPage <= 1}
-            className="kindle-nav-link inline-flex items-center justify-center gap-2 min-h-[48px] px-2 sm:px-4 font-label text-label-md shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-              {cfg.prevArrow}
-            </span>
-            <span className="hidden sm:inline">{cfg.prevLabel}</span>
-          </button>
+      <nav
+        aria-label="التنقل بين الصفحات"
+        className="pointer-events-none fixed inset-x-0 top-1/2 z-20 flex -translate-y-1/2 items-center justify-between px-2 sm:px-5"
+      >
+        <button
+          type="button"
+          aria-label={cfg.prevLabel}
+          title={cfg.prevLabel}
+          onClick={() => changePage(-1)}
+          disabled={clampedPage <= 1}
+          className="hc-control-btn reader-page-turn pointer-events-auto inline-flex min-h-[76px] min-w-[52px] items-center justify-center rounded-full border-2 border-surface-container-high bg-surface-card/95 text-primary shadow-xl backdrop-blur-sm transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30 sm:min-h-[92px] sm:min-w-[60px]"
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: '28px' }} aria-hidden="true">
+            {cfg.prevArrow}
+          </span>
+        </button>
 
-          <div className="flex-1 max-w-[220px] flex flex-col items-center gap-1.5">
-            <div
-              role="progressbar"
-              aria-valuenow={percent}
-              aria-valuemin="0"
-              aria-valuemax="100"
-              aria-label={`تقدم القراءة ${percent} بالمئة`}
-              className="kindle-progress-track w-full h-1 rounded-full overflow-hidden"
-            >
-              <div
-                className="kindle-progress-fill h-full rounded-full"
-                style={{ width: `${percent}%` }}
-              />
-            </div>
-            <span className="font-mono text-mono-badge arch-ink-muted tabular-nums">
-              {percent}%
-            </span>
-          </div>
+        <button
+          type="button"
+          aria-label={cfg.nextLabel}
+          title={cfg.nextLabel}
+          onClick={() => changePage(1)}
+          disabled={clampedPage >= totalPages}
+          className="hc-control-btn reader-page-turn pointer-events-auto inline-flex min-h-[76px] min-w-[52px] items-center justify-center rounded-full border-2 border-surface-container-high bg-surface-card/95 text-primary shadow-xl backdrop-blur-sm transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30 sm:min-h-[92px] sm:min-w-[60px]"
+        >
+          <span className="material-symbols-outlined" style={{ fontSize: '28px' }} aria-hidden="true">
+            {cfg.nextArrow}
+          </span>
+        </button>
+      </nav>
 
-          <button
-            type="button"
-            aria-label={cfg.nextLabel}
-            onClick={() => changePage(1)}
-            disabled={clampedPage >= totalPages}
-            className="kindle-nav-link inline-flex items-center justify-center gap-2 min-h-[48px] px-2 sm:px-4 font-label text-label-md shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-40"
-          >
-            <span className="hidden sm:inline">{cfg.nextLabel}</span>
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-              {cfg.nextArrow}
-            </span>
-          </button>
+      <div
+        role="progressbar"
+        aria-valuenow={percent}
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-label={`تقدم القراءة ${percent} بالمئة`}
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-1"
+      >
+        <div className="kindle-progress-track h-full w-full overflow-hidden">
+          <div className="kindle-progress-fill h-full" style={{ width: `${percent}%` }} />
         </div>
-      </footer>
+      </div>
     </div>
   )
 }
