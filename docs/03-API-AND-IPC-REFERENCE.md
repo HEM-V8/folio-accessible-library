@@ -43,8 +43,9 @@ Returned by `GET /api/books`, `GET /api/books/:id`:
 | `description` | string | `description` or `""` |
 | `shelfId` | number \| null | Current shelf ID or `null` |
 | `pages` | number | `page_count` when positive, otherwise `280` |
-| `currentPage` | number | Derived from `progress` and page count, clamped to `1..pages` |
+| `currentPage` | number | `lastLocation.page` when present, otherwise derived from `progress` and page count; clamped to `1..pages` |
 | `progress` | number | `reading_progress`, clamped to `0..100` |
+| `lastLocation` | object \| null | Parsed `last_location` JSON: `{ "page": number \| null, "chapterIndex": number \| null, "scrollRatio": number }`. Invalid/missing stored values become `null`; `scrollRatio` is always `0..1`. |
 | `addedAt` | string | SQLite `datetime('now')` timestamp |
 | `tags` | string[] | Empty in list results; populated and sorted by name in `GET /api/books/:id` |
 
@@ -75,9 +76,12 @@ Validation errors and not-found errors use endpoint-specific JSON such as `{ "er
 | :--- | :--- | :--- |
 | `GET` | `/api/health` | Health check and total counts |
 | `GET` | `/api/books` | List/filter/full-text search books |
+| `POST` | `/api/books/upload` | Upload one or more EPUB/PDF files directly from the browser/device |
 | `GET` | `/api/books/:id` | Get one book with tags |
 | `GET` | `/api/books/:id/content` | Extract reader chapters from the source file |
-| `PATCH` | `/api/books/:id/progress` | Update reading progress percentage |
+| `GET` | `/api/books/:id/file` | Stream the original book file with byte-range support |
+| `PATCH` | `/api/books/:id` | Update editable metadata fields |
+| `PATCH` | `/api/books/:id/progress` | Update reading progress and optional `last_location` |
 | `POST` | `/api/scan` | Register watched folders, scan them, refresh watcher |
 | `GET` | `/api/shelves` | List shelves with book counts |
 | `POST` | `/api/shelves` | Create a shelf |
@@ -154,6 +158,77 @@ GET /api/books?lang=en&q=dark
 ```
 
 > `tags` is always `[]` for list results; call `GET /api/books/:id` to retrieve tags.
+
+---
+
+### `POST /api/books/upload`
+
+Uploads one or more `.epub`/`.pdf` files as multipart form data, stores each file under `UPLOADS_DIR`, indexes it through `scanner.indexFile()`, and returns an upload/index summary. No filesystem path has to be typed.
+
+**Request:** `multipart/form-data`. The frontend sends each file in a field named `files`; the server uses `upload.any()`, so any field name is accepted. Requests are accepted up to:
+
+| Limit | Value | Failure |
+| :--- | :--- | :--- |
+| Files per request | `500` | `400` `{ "error": "No more than 500 files can be uploaded at once" }` for `LIMIT_FILE_COUNT` |
+| File size | `512 MiB` (`512 * 1024 * 1024` bytes) per file | `413` `{ "error": "Uploaded file is too large" }` for `LIMIT_FILE_SIZE` |
+| Multipart fields | `20` | `400` multer error message |
+| Allowed extension | `.epub`, `.pdf` (case-insensitive, from the original filename) | `400` `{ "error": "Only .epub and .pdf files are supported" }` |
+
+Files are written to `UPLOADS_DIR` (`$USER_DATA_PATH/uploads` when `USER_DATA_PATH` is set, otherwise `backend/uploads`) with a generated name `${Date.now()}-${crypto.randomUUID()}-${sanitizedStem}${extension}`. The sanitized stem keeps Unicode letters/numbers and `._-`, replaces other runs with `-`, trims punctuation, and is limited to 80 characters (fallback `book`).
+
+Each accepted file is processed sequentially with `indexFile(file.path, { stats, coversDir: COVERS_DIR })`:
+
+- A new SHA-256 identity is inserted and counted in `added`.
+- An existing `file_hash` or `file_path` (or insert constraint race) is counted in `duplicatesSkipped` and resolves to the existing book. **The newly uploaded duplicate file is left on disk**; nothing is deleted to deduplicate.
+- Scanner/hash/insert failures for an individual file are collected in `errors` and the request still returns `200` if at least one file passed multer.
+- `scanned` counts files that passed extension validation and were statted and processed by `indexFile()`.
+- `found = added + duplicatesSkipped`; `duplicates` and `duplicatesSkipped` carry the same count; `ready = added`.
+
+**Responses:**
+
+- `400` `{ "error": "No files uploaded. Select one or more .epub or .pdf files." }` — multipart parsed successfully but contained no files.
+- `400` unsupported extension, invalid multipart request, too many fields, or more than 500 files.
+- `413` a file exceeds 512 MiB.
+- `200` upload summary. `books` contains a full Book object for every result that has a book (duplicates resolve to the existing book); `book` is the first entry or `null`; `results` preserves input order.
+
+```jsonc
+{
+  "success": true,
+  "uploaded": 2,
+  "scanned": 2,
+  "added": 1,
+  "duplicatesSkipped": 1,
+  "found": 2,
+  "duplicates": 1,
+  "ready": 1,
+  "errors": [],
+  "books": [
+    { "id": 15, "title": "Sample EPUB", /* ...remaining Book fields... */ },
+    { "id": 9, "title": "Existing PDF", /* same existing book returned for the duplicate */ }
+  ],
+  "book": { "id": 15, "title": "Sample EPUB", /* ...remaining Book fields... */ },
+  "results": [
+    {
+      "originalName": "sample.epub",
+      "fileName": "1766000000000-8d0e...-sample.epub",
+      "status": "added",
+      "id": 15,
+      "error": null,
+      "book": { "id": 15, "title": "Sample EPUB" }
+    },
+    {
+      "originalName": "existing-copy.pdf",
+      "fileName": "1766000000001-2f7a...-existing-copy.pdf",
+      "status": "duplicate",
+      "id": 9,
+      "error": null,
+      "book": { "id": 9, "title": "Existing PDF" }
+    }
+  ]
+}
+```
+
+`results[].status` is `"added"`, `"duplicate"`, or `"error"`. An error result has `id: null`, `book: null`, and a non-null `error`; the same failure is also represented in `errors`.
 
 ---
 
@@ -241,32 +316,122 @@ Extracts reader content from the original file at `books.file_path` using the st
 }
 ```
 
-For a PDF, `id` values are `page-1`, `page-2`, etc., and titles are `Page 1`, `Page 2`, etc. The frontend falls back to preview text when `chapters` is empty or the request fails.
+For a PDF, `id` values are `page-1`, `page-2`, etc., and titles are `Page 1`, `Page 2`, etc. EPUB chapters include sanitized `html` in addition to plain `text` when rich HTML is available. The frontend falls back to preview text when `chapters` is empty or the request fails; PDF reader mode streams the original file through `/file` instead.
+
+---
+
+### `GET /api/books/:id/file`
+
+Streams the original source file referenced by `books.file_path` for embedded PDF rendering and download/range clients.
+
+**Path parameter:** `id` positive integer.
+
+**Headers on success/range responses:**
+
+| Header | Value |
+| :--- | :--- |
+| `Content-Type` | Format map: `PDF` → `application/pdf`, `EPUB` → `application/epub+zip`, `MOBI` → `application/x-mobipocket-ebook`, `AZW3` → `application/vnd.amazon.ebook`; fallback `application/octet-stream`. |
+| `Accept-Ranges` | `bytes` |
+| `Cache-Control` | `private, max-age=3600` |
+
+The body is sent with `res.sendFile(path.resolve(row.file_path))`; Express handles full `200` responses and byte-range `206 Partial Content` responses. There is no `Content-Disposition` header and the endpoint does not delete, transform, or expose any other path.
+
+**Example:**
+
+```http
+GET /api/books/1/file HTTP/1.1
+Range: bytes=0-65535
+```
+
+**Responses:**
+
+- `200` full file bytes.
+- `206` partial bytes when a valid `Range` is supplied; unsatisfiable ranges follow Express `sendFile` behavior (`416`).
+- `400` `{ "error": "Invalid book id" }`
+- `404` `{ "error": "Book not found" }`
+- `404` `{ "error": "Book file not found" }` — `file_path` is null/missing.
+- `404` `{ "error": "Book file missing on disk" }` — path does not resolve to a regular file.
+- `500` `{ "error": "Unable to stream book file" }` if streaming fails before headers are sent; after headers are sent the response is destroyed.
+
+---
+
+### `PATCH /api/books/:id`
+
+Updates metadata in a transaction. The request body must be a JSON object containing at least one recognized field.
+
+**Supported fields:**
+
+| Field | Behavior |
+| :--- | :--- |
+| `title` | Trimmed non-empty string; empty/non-string → `400` `title must not be empty`. |
+| `language` | Lowercased `ar`, `fr`, or `en`; otherwise `400` `language must be ar, fr, or en`. |
+| `description` | Trimmed string; empty/non-string becomes `null`. |
+| `isbn` | Trimmed string; empty/non-string becomes `null`. |
+| `year`, `publishedYear`, or `published_year` | First matching property is used. `null`/empty string clears the year; otherwise an integer `0..3000`, else `400` `year must be an integer between 0 and 3000 or null`. |
+| `author` or `authors` | First matching property is used. Array entries, or a string split on `|`, are trimmed, filtered, deduplicated, then replace `book_authors` links via `authors`. An empty list clears authors. |
+
+An update with no recognized fields returns `400` `{ "error": "No updatable fields provided" }`. Tags, shelf placement, progress, and format are not editable here.
+
+**Responses:**
+
+- `400` invalid ID, non-object body, validation failure, or no updatable fields.
+- `404` `{ "error": "Book not found" }`
+- `500` `{ "error": "Unable to update book metadata" }`
+- `200` `{ "success": true, "book": <full Book object with tags> }`
 
 ---
 
 ### `PATCH /api/books/:id/progress`
 
-Sets reading progress. Values outside `0..100` are clamped rather than rejected; non-finite/non-numeric values are rejected.
+Sets reading progress and optionally stores the reader's last location.
 
 **Path parameter:** `id` positive integer.
 
 **Request body:**
 
+- Progress is read from `reading_progress` first, then `progress`. The value is converted with `Number(...)`; non-finite values are rejected, while finite values outside `0..100` are clamped. Either key name is accepted.
+- Location is read from `last_location` first, then `lastLocation`. It may be an object or a JSON string. If omitted, `null`, or `""`, only `reading_progress` is updated and any existing DB `last_location` is preserved; the response still reports `last_location: null` and `lastLocation: null`.
+- A non-empty location is normalized to exactly `{ page, chapterIndex, scrollRatio }`:
+  - `page`: positive finite `Number` rounded, otherwise `null`.
+  - `chapterIndex`: finite `Number >= 0` rounded, otherwise `null`.
+  - `scrollRatio`: finite clamped to `0..1`, otherwise `0`.
+- If a provided location cannot be parsed (invalid JSON or not an object), the request fails with `400` instead of partially updating progress.
+
 ```json
-{ "progress": 42.5 }
+{
+  "reading_progress": 42.5,
+  "last_location": {
+    "page": 118,
+    "chapterIndex": 117,
+    "scrollRatio": 0.35
+  }
+}
 ```
 
 **Responses:**
 
 - `400` `{ "error": "Invalid book id" }`
-- `400` `{ "error": "progress must be a number between 0 and 100" }` — `Number(req.body?.progress)` is not finite.
+- `400` `{ "error": "reading_progress must be a number between 0 and 100" }` — missing, null, or non-numeric (`Number(...)` not finite). The message names `reading_progress` even when the `progress` alias is used.
+- `400` `{ "error": "last_location must be a JSON object with page, chapterIndex, scrollRatio" }`
 - `404` `{ "error": "Book not found" }`
 - `200`:
 
 ```json
-{ "success": true, "bookId": 1, "progress": 42.5 }
+{
+  "success": true,
+  "bookId": 1,
+  "progress": 42.5,
+  "reading_progress": 42.5,
+  "last_location": "{\"page\":118,\"chapterIndex\":117,\"scrollRatio\":0.35}",
+  "lastLocation": {
+    "page": 118,
+    "chapterIndex": 117,
+    "scrollRatio": 0.35
+  }
+}
 ```
+
+`last_location` in the response is the stored JSON string (or `null`) when a location was provided; `lastLocation` is the parsed object (or `null`). Subsequent Book reads return the parsed `lastLocation` field and derive `currentPage` from `lastLocation.page` when available. The reader calls this endpoint on page changes, after a 600 ms scroll debounce in reflowable mode, on `pagehide`/hidden visibility, and on unmount; `LibraryContext.updateBookProgress` also updates local state optimistically before the request completes.
 
 ---
 
@@ -511,7 +676,14 @@ if (hasNativeFolderPicker) {
 }
 ```
 
-In a plain browser (Vite dev or standalone backend without Electron), `window.electronAPI` is undefined and the modal shows the manual path-entry form instead. The folder picker returns paths only; it does not itself start a scan. Selected paths are appended to the modal list and only sent to `POST /api/scan` when the user activates **بدء الفحص**.
+In Electron, the folder picker returns paths only; it does not itself start a scan. Selected paths are merged into the modal's folder list and are sent to `POST /api/scan` only when the user activates **بدء الفحص**.
+
+In a plain browser (Vite dev or standalone backend without Electron), `window.electronAPI` is undefined and no path typing is required:
+
+- **اختيار كتاب واحد (PDF / EPUB)** triggers a hidden `<input type="file" accept=".pdf,.epub" multiple>` and uploads the selected supported files through `uploadBooks()` → `POST /api/books/upload`.
+- **اختيار مجلد كامل** triggers a hidden `<input type="file" webkitdirectory multiple>` in the browser. Its files are filtered client-side to `.epub`/`.pdf` and uploaded through `POST /api/books/upload`; unsupported files are skipped and reported in the result errors. This is a browser directory upload, not a server-side recursive scan.
+- **إدخال مسار يدوياً (للمتقدمين)** is a collapsed advanced option that accepts newline/comma-separated paths and adds them to the folder list for `POST /api/scan`.
+- Upload progress is indeterminate/simulated UI (half-width pulsing bar) while the single request is pending; the modal refreshes the library after results if books were added/found.
 
 ### Security Boundaries
 

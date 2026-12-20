@@ -14,6 +14,7 @@ yarn-error.log*
 /backend/data/*.db*
 /backend/covers/*
 !/backend/covers/.gitkeep
+/backend/uploads/*
 
 # Environment files and OS/editor noise
 .env

@@ -8,7 +8,7 @@ A local-first, privacy-focused e-book library delivered as a **Web SPA**:
 - `backend/` — Express.js API backed by an embedded SQLite 3 database with FTS5 full-text search.
 - `docs/` — architecture, database, API, frontend, and developer documentation.
 
-The platform centralizes, deduplicates, and organizes scattered e-books (`.epub`, `.pdf`, `.mobi`, `.azw3`) while meeting **WCAG 2.2 AAA** accessibility requirements and Arabic/French/English RTL/LTR support.
+The platform centralizes, deduplicates, and organizes scattered e-books (`.epub`, `.pdf`, `.mobi`, `.azw3`) with a WCAG 2.2 AAA **accessibility target** and Arabic/French/English RTL/LTR support. Full-text reading and browser upload are implemented for EPUB/PDF; MOBI/AZW3 currently receive filename-derived metadata with no content extraction. Known accessibility gaps are documented in the frontend guide rather than treated as full conformance.
 
 > **Repository scope:** only the Web SPA (`frontend/` + `backend/`), `docs/`, CI configuration, and this README are tracked. Desktop-native Electron packaging (`electron/`, `release/`, `build/`, `install-desktop-entry.sh`, `.deb`/`.AppImage`/`.exe`/`.dmg` artifacts) is intentionally **local-only** and excluded by `.gitignore`. It is not required to run, test, or deploy the Web SPA.
 
@@ -53,9 +53,11 @@ The backend serves `frontend/dist` when it exists, including SPA fallback routin
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
 | `PORT` | `5000` | HTTP port. |
-| `USER_DATA_PATH` | `backend/` | Directory for the SQLite database and extracted covers. |
+| `USER_DATA_PATH` | Unset → `backend/data/` | Directory for the SQLite database plus extracted covers and uploaded files (`covers/`, `uploads/`). |
 | `LIBRARY_DB_PATH` | `<data dir>/library.db` | Explicit SQLite database path. |
 | `FRONTEND_DIST` | `frontend/dist` | Built SPA directory served by Express. |
+
+`COVERS_DIR` and `UPLOADS_DIR` are derived paths exported by `backend/db/database.js`, not environment variables. In browser development, set `VITE_API_ORIGIN` to override the default API origin `http://127.0.0.1:5000`.
 
 ---
 
@@ -73,7 +75,7 @@ npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-The smoke test boots the Express API on an ephemeral port, calls `/api/health`, verifies the 3NF tables and FTS5 virtual table, and cleans up its temporary data directory.
+The smoke test boots the Express API on an ephemeral port with a temporary `USER_DATA_PATH` and verifies the 3NF tables, FTS5 index, health/static serving, PDF/EPUB metadata, Range file streaming, progress/metadata PATCH updates, and multipart uploads. It does not exercise frontend behavior; there is no frontend automated test script.
 
 ---
 
@@ -114,23 +116,26 @@ accessible-ebook-library/
 ├── .github/workflows/ci-cd.yml   # CI tests, SPA build artifact, optional Pages deploy
 ├── backend/
 │   ├── db/
-│   │   ├── database.js           # SQLite connection, schema bootstrap, FTS5 sync
+│   │   ├── database.js           # SQLite connection, schema bootstrap, FTS5 sync, data paths
 │   │   └── schema.sql            # 3NF relational schema
-│   ├── routes/                   # books, scan, shelves REST endpoints
-│   ├── scripts/smoke-test.js     # API health + SQLite schema/FTS5 smoke test
+│   ├── routes/                   # books (upload/file/content/metadata/progress), scan, shelves
+│   ├── scripts/smoke-test.js     # API/schema/FTS/streaming/progress/upload smoke test
 │   ├── services/                 # scanner, metadata parser, chokidar watcher
+│   ├── utils/hof/                # createFormatPipeline registry
 │   ├── package.json
 │   └── server.js                 # Express API + static SPA serving
 ├── frontend/
 │   ├── public/
 │   ├── src/
-│   │   ├── components/           # accessible reusable UI
-│   │   ├── context/              # accessibility and RTL/LTR state
-│   │   ├── screens/              # 8 Stitch screens
-│   │   └── services/api.js       # API client (VITE_API_ORIGIN)
+│   │   ├── components/           # cards, navbar, accessibility popover, details drawer
+│   │   ├── context/              # accessibility and library/RTL/LTR state
+│   │   ├── hooks/                # PDF renderer, text-to-speech
+│   │   ├── screens/              # route screens + scan/move modals
+│   │   ├── services/api.js       # API client (VITE_API_ORIGIN, uploads, HOF wrappers)
+│   │   └── utils/hof/            # async, collection, keyboard higher-order functions
 │   ├── package.json
 │   └── vite.config.js
-├── docs/                         # architecture, schema, API, frontend, handbook
+├── docs/                         # architecture, schema, API, frontend, handbook, HOF
 ├── .gitignore                    # excludes desktop packaging + local runtime data
 └── README.md
 ```
@@ -142,11 +147,12 @@ Local-only desktop files (`electron/`, `release/`, `build/`, `install-desktop-en
 ## Features
 
 - **Local-first persistence:** embedded SQLite 3 with FTS5, no external database server.
-- **SHA-256 deduplication:** file identity is cryptographic (`file_hash` UNIQUE) per NIST FIPS 180-4; files are never deleted from disk.
-- **Recursive scanning and live watching:** `chokidar` keeps watched folders indexed in real time.
-- **WCAG 2.2 AAA accessibility:** contrast ≥ 7:1, base font ≥ 18px, A-/A+ scaling, dyslexia-friendly font toggle, 48×48px targets, keyboard-first navigation, voice search, and graceful TTS degradation.
-- **RTL/LTR aware UI:** book language (`ar`, `fr`, `en`) drives text direction and typography.
-- **Virtual bookshelves:** drag-and-drop plus an accessible one-click "Move to Shelf" modal.
+- **Flexible local ingestion:** recursive folder scans, `chokidar` live watching, and zero-typing browser uploads for single files, multiple files, or a selected folder's EPUB/PDF files. Native Electron folder-path selection is optional; manual path entry remains an advanced fallback.
+- **SHA-256 deduplication:** file identity is cryptographic (`file_hash` UNIQUE) per NIST FIPS 180-4; skipped duplicates and original files are never deleted.
+- **Reader:** EPUB HTML/accessible text plus PDF.js original-page streaming (`GET /api/books/:id/file`) and accessible text mode; 50%–350% zoom, Fit Width (95vw), TOC, page/scroll progress persistence, TTS, and language-driven RTL/LTR typography.
+- **Accessibility-focused UI:** Warm Archival and Comfort Dark themes, 90%–150% text scaling, dyslexia-friendly font toggle, keyboard arrow paging/focus handling, live-region announcements, and non-drag shelf moves. The 7:1 contrast, 18px base-size, and 48px target goals are not uniformly met yet; see the frontend guide's known gaps.
+- **Library management:** details drawer, metadata editing, five-book shelf tiers, drag/drop plus accessible move modal, and voice search with typed fallback.
+- **Composable data/UI logic:** async cache/retry/fallback, collection pipelines, keyboard navigation, and format parser HOFs documented in [docs/06-HOF-ARCHITECTURE.md](docs/06-HOF-ARCHITECTURE.md).
 
 ---
 
@@ -165,8 +171,9 @@ The database file (`backend/data/*.db*`) and extracted covers (`backend/covers/*
 | [System Architecture & Lifecycle](docs/01-ARCHITECTURE.md) | Process model, startup/shutdown, data paths, ingestion flows, and packaging layout. |
 | [SQLite 3NF & FTS5 Reference](docs/02-DATABASE-SCHEMA.md) | ERD, tables, indexes, triggers, FTS5 behavior, and seeding. |
 | [API & IPC Reference](docs/03-API-AND-IPC-REFERENCE.md) | REST endpoints, request/response shapes, static/SPA serving, and the Electron IPC contract. |
-| [Frontend Developer Guide](docs/04-FRONTEND-GUIDE.md) | Routing, contexts, RTL/LTR behavior, accessibility system, screens, and API layer. |
-| [Developer Handbook](docs/05-DEVELOPER-HANDBOOK.md) | Setup, workflows, environment variables, debugging, packaging, and troubleshooting. |
+| [Frontend Developer Guide](docs/04-FRONTEND-GUIDE.md) | Routing, contexts, RTL/LTR behavior, Warm Archival/Comfort Dark tokens, reader zoom/Fit Width, uploads, screens, and API layer. |
+| [Developer Handbook](docs/05-DEVELOPER-HANDBOOK.md) | Setup, workflows, environment variables, debugging, upload/reader guidance, packaging, and troubleshooting. |
+| [HOF Architecture](docs/06-HOF-ARCHITECTURE.md) | Async pipelines, collection/keyboard HOFs, format parser registry, contracts, examples, and extension checklist. |
 
 Some documentation also describes the local-only Electron wrapper; the Web SPA instructions above are the supported path for this repository and its CI/CD.
 
@@ -178,7 +185,8 @@ Some documentation also describes the local-only Electron wrapper; the Web SPA i
 - **ISO/IEC/IEEE 42010:2022** — architecture description.
 - **ISO 15836-1:2017 (Dublin Core)** — bibliographic metadata.
 - **NIST FIPS PUB 180-4** — SHA-256 file identity and deduplication.
-- **W3C WCAG 2.2 (Level AAA) & ISO 9241-171** — accessibility.
+- **W3C WCAG 2.2 (Level AAA)** — accessibility target and design reference; see the documented implementation gaps before claiming conformance.
+- **ISO 9241-171** — ergonomics of human-system interaction guidance.
 
 ---
 

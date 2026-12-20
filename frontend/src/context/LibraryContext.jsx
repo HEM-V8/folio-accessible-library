@@ -5,20 +5,32 @@ import {
   fetchBooks,
   fetchShelves,
   moveBookToShelf as apiMoveBookToShelf,
+  updateBookMetadata as apiUpdateBookMetadata,
   updateProgress as apiUpdateProgress,
 } from '../services/api'
+import { composePredicates, pipe } from '../utils/hof/collectionPipelines'
 
 const LibraryContext = createContext(null)
+
+function createSearchPredicate(query) {
+  const normalized = String(query || '').trim().toLowerCase()
+  if (!normalized) return null
+  return composePredicates(
+    (book) => String(book.title || '').toLowerCase().includes(normalized),
+    (book) => String(book.author || '').toLowerCase().includes(normalized),
+    (book) => String(book.format || '').toLowerCase().includes(normalized),
+    (book) => String(book.language || '').toLowerCase().includes(normalized),
+  )
+}
 
 export function LibraryProvider({ children }) {
   const [books, setBooks] = useState([])
   const [shelves, setShelves] = useState([])
   const [isLoading, setIsLoading] = useState(true)
-  const [languageFilter, setLanguageFilter] = useState('ALL')
   const [searchQuery, setSearchQuery] = useState('')
-  const [viewMode, setViewMode] = useState('grid')
   const [isScanModalOpen, setScanModalOpen] = useState(false)
   const [moveModalBook, setMoveModalBook] = useState(null)
+  const [detailsBook, setDetailsBook] = useState(null)
   const [announcement, setAnnouncement] = useState('')
 
   useEffect(() => {
@@ -37,6 +49,8 @@ export function LibraryProvider({ children }) {
   }, [])
 
   const refreshLibrary = useCallback(async () => {
+    fetchBooks.clearCache?.()
+    fetchShelves.clearCache?.()
     const [loadedBooks, loadedShelves] = await Promise.all([
       fetchBooks(),
       fetchShelves(),
@@ -60,25 +74,20 @@ export function LibraryProvider({ children }) {
   const openMoveModal = useCallback((book) => setMoveModalBook(book), [])
   const closeMoveModal = useCallback(() => setMoveModalBook(null), [])
 
+  const openDetailsDrawer = useCallback((book) => setDetailsBook(book), [])
+  const closeDetailsDrawer = useCallback(() => setDetailsBook(null), [])
+
   const filteredBooks = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase()
-    return books.filter((book) => {
-      const matchesLanguage =
-        languageFilter === 'ALL' || book.language === languageFilter
-      const matchesQuery =
-        !query ||
-        book.title.toLowerCase().includes(query) ||
-        book.author.toLowerCase().includes(query) ||
-        book.format.toLowerCase().includes(query) ||
-        book.language.toLowerCase().includes(query)
-      return matchesLanguage && matchesQuery
-    })
-  }, [books, languageFilter, searchQuery])
+    const predicate = createSearchPredicate(searchQuery)
+    return pipe((items) =>
+      predicate ? items.filter(predicate) : items,
+    )(books)
+  }, [books, searchQuery])
 
   const booksByShelf = useCallback(
     (shelfId) =>
-      books.filter((book) => String(book.shelfId) === String(shelfId)),
-    [books],
+      filteredBooks.filter((book) => String(book.shelfId) === String(shelfId)),
+    [filteredBooks],
   )
 
   const updateBookProgress = useCallback(
@@ -96,13 +105,28 @@ export function LibraryProvider({ children }) {
             : book,
         ),
       )
-      try {
-        await apiUpdateProgress(bookId, clamped, lastLocation ?? null)
-      } catch {
-        /* offline-first: local state already updated */
-      }
+      await apiUpdateProgress(bookId, clamped, lastLocation ?? null)
     },
     [],
+  )
+
+  const updateBookMetadata = useCallback(
+    async (bookId, updates) => {
+      const updated = await apiUpdateBookMetadata(bookId, updates)
+      if (!updated) {
+        announce('تعذّر حفظ بيانات الكتاب. تحقّق من الاتصال بالخادم المحلي.')
+        return null
+      }
+      setBooks((prev) =>
+        prev.map((book) => (String(book.id) === String(bookId) ? { ...book, ...updated } : book)),
+      )
+      setDetailsBook((prev) =>
+        prev && String(prev.id) === String(bookId) ? { ...prev, ...updated } : prev,
+      )
+      announce(`تم حفظ بيانات كتاب «${updated.title}».`)
+      return updated
+    },
+    [announce],
   )
 
   const moveBookToShelf = useCallback(async (bookId, shelfId) => {
@@ -116,11 +140,7 @@ export function LibraryProvider({ children }) {
     if (shelf) {
       announce(`تم نقل الكتاب إلى رف «${shelf.name}».`)
     }
-    try {
-      await apiMoveBookToShelf(bookId, shelfId)
-    } catch {
-      /* offline-first: local state already updated */
-    }
+    await apiMoveBookToShelf(bookId, shelfId)
   }, [shelves, announce])
 
   const addShelf = useCallback(async (name) => {
@@ -142,12 +162,8 @@ export function LibraryProvider({ children }) {
       shelves,
       isLoading,
       refreshLibrary,
-      languageFilter,
-      setLanguageFilter,
       searchQuery,
       setSearchQuery,
-      viewMode,
-      setViewMode,
       filteredBooks,
       booksByShelf,
       isScanModalOpen,
@@ -156,7 +172,11 @@ export function LibraryProvider({ children }) {
       moveModalBook,
       openMoveModal,
       closeMoveModal,
+      detailsBook,
+      openDetailsDrawer,
+      closeDetailsDrawer,
       moveBookToShelf,
+      updateBookMetadata,
       updateBookProgress,
       addShelf,
       announcement,
@@ -168,9 +188,7 @@ export function LibraryProvider({ children }) {
       shelves,
       isLoading,
       refreshLibrary,
-      languageFilter,
       searchQuery,
-      viewMode,
       filteredBooks,
       booksByShelf,
       isScanModalOpen,
@@ -179,7 +197,11 @@ export function LibraryProvider({ children }) {
       moveModalBook,
       openMoveModal,
       closeMoveModal,
+      detailsBook,
+      openDetailsDrawer,
+      closeDetailsDrawer,
       moveBookToShelf,
+      updateBookMetadata,
       updateBookProgress,
       addShelf,
       announcement,

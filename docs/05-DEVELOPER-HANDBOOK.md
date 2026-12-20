@@ -2,7 +2,7 @@
 
 > Operations, debugging, extension, and release reference for `accessible-ebook-library` (Folio Accessible Library).
 
-Related guides: [Architecture](./01-ARCHITECTURE.md) · [Database Schema](./02-DATABASE-SCHEMA.md) · [API & IPC Reference](./03-API-AND-IPC-REFERENCE.md) · [Frontend Guide](./04-FRONTEND-GUIDE.md).
+Related guides: [Architecture](./01-ARCHITECTURE.md) · [Database Schema](./02-DATABASE-SCHEMA.md) · [API & IPC Reference](./03-API-AND-IPC-REFERENCE.md) · [Frontend Guide](./04-FRONTEND-GUIDE.md) · [HOF Architecture](./06-HOF-ARCHITECTURE.md).
 
 ## 1. Local Setup and Development Workflow
 
@@ -16,7 +16,7 @@ Related guides: [Architecture](./01-ARCHITECTURE.md) · [Database Schema](./02-D
 | Linux runtime libraries | GUI display (X11/Wayland), system tray support, speech voices for TTS | Tray and voice availability depend on desktop environment. |
 | Disk/build tools | electron-builder downloads fpm/AppImage tooling for Linux packages | Not needed for browser-only development. |
 
-Versions currently in the dependency manifests/lockfiles: Electron `45.8.1`, electron-builder `26.18.0`, `better-sqlite3` `13.2.0`, Express `5.3.0`, `chokidar` `6.0.1`, `epub2` `4.0.0`, `pdf-parse` `2.4.5`, React `19.3.1`, `react-router-dom` `7.18.8`, axios `1.22.0`, Vite `8.4.3` range (`8.4.4` installed), Tailwind CSS `4.3.5`. Do not add new dependencies without explicit human approval.
+Versions currently in the dependency manifests/lockfiles: Electron `45.8.1`, electron-builder `26.18.0`, `better-sqlite3` `13.2.0`, Express `5.3.0`, `chokidar` `6.0.1`, `epub2` `4.0.0`, `pdf-parse` `2.4.5`, `multer` `2.5.0` (upload handling in `backend`), React `19.3.1`, `react-router-dom` `7.18.8`, axios `1.22.0`, Vite `8.4.3` range (`8.4.4` installed), Tailwind CSS `4.3.5`. Do not add new dependencies without explicit human approval.
 
 ### Install Dependencies
 
@@ -43,6 +43,7 @@ npm run rebuild
 | Frontend dev server | `npm --prefix frontend run dev` | Vite dev server (default `http://localhost:5173`); browser has no Electron folder picker. |
 | Frontend production build | `npm --prefix frontend run build` | Writes `frontend/dist`; required before `electron .` and single-port backend serving. |
 | Frontend lint | `npm --prefix frontend run lint` | ESLint flat config across `frontend/`. Mandatory after frontend edits. |
+| Backend smoke tests | `npm --prefix backend test` | Runs `scripts/smoke-test.js` against a temporary `USER_DATA_PATH` (schema/FTS, health, streaming, progress, metadata PATCH, uploads). |
 | Frontend preview | `npm --prefix frontend run preview` | Serves the production build locally; API dev-origin rules still apply (`import.meta.env.DEV` is false, so API uses page origin). |
 | Standalone backend | `npm --prefix backend start` | Runs `node server.js`; default `http://127.0.0.1:5000`. |
 | Backend watch mode | `npm --prefix backend run dev` | Runs `node --watch server.js`. |
@@ -90,8 +91,8 @@ VITE_API_ORIGIN=http://127.0.0.1:5000 npm --prefix frontend run dev
 ```
 
 - Vite dev runs on its default port (`5173`) and dev `api.js` points to `http://127.0.0.1:5000` unless `VITE_API_ORIGIN` overrides it. The backend has `cors()` enabled.
-- `USER_DATA_PATH` isolates dev data from real user data; the backend creates `$USER_DATA_PATH/library.db` and `$USER_DATA_PATH/covers`.
-- Browser mode cannot use `window.electronAPI.selectFolders()`; the scan modal displays the manual path input flow. Toast/status live regions work; TTS/voice search depend on browser support.
+- `USER_DATA_PATH` isolates dev data from real user data; the backend creates `$USER_DATA_PATH/library.db`, `$USER_DATA_PATH/covers`, and `$USER_DATA_PATH/uploads`.
+- Browser mode cannot use `window.electronAPI.selectFolders()` for native **folder-path** selection. The scan modal instead uploads single/multiple files or a folder's EPUB/PDF files through browser pickers (`POST /api/books/upload`); manual folder-path entry remains under the advanced option for `POST /api/scan`. TTS/voice search and browser picker behavior depend on browser support.
 - If the backend is down, reads fall back to local mock books/shelves after a short delay. That can look like “demo data appeared”; verify backend health rather than assuming database contents.
 - To run the production build in a browser through Express, build `frontend/dist` and open the backend URL (`http://127.0.0.1:5000`); Express serves the SPA and its client routes.
 
@@ -99,14 +100,16 @@ VITE_API_ORIGIN=http://127.0.0.1:5000 npm --prefix frontend run dev
 
 `backend/db/database.js` computes paths at import time (no env file loader):
 
-| Context | Database | Covers | Notes |
-| :--- | :--- | :--- | :--- |
-| Electron (packaged or dev) | `<app.getPath('userData')>/library.db` | `<userData>/covers/` | `main.js` sets `USER_DATA_PATH` before importing backend. On Linux typical path is `~/.config/Folio Accessible Library/`. |
-| Standalone with `USER_DATA_PATH` | `$USER_DATA_PATH/library.db` | `$USER_DATA_PATH/covers/` | Directories are created automatically. |
-| Standalone with `LIBRARY_DB_PATH` only | `$LIBRARY_DB_PATH` | `backend/covers/` | Parent directory of `LIBRARY_DB_PATH` is **not** created by the app; create it first. |
-| Standalone default | `backend/data/library.db` | `backend/covers/` | `backend/data` and `backend/covers` are created at startup. |
+| Context | Database | Covers | Uploads | Notes |
+| :--- | :--- | :--- | :--- | :--- |
+| Electron (packaged or dev) | `<app.getPath('userData')>/library.db` | `<userData>/covers/` | `<userData>/uploads/` | `main.js` sets `USER_DATA_PATH` before importing backend. On Linux typical path is `~/.config/Folio Accessible Library/`. |
+| Standalone with `USER_DATA_PATH` | `$USER_DATA_PATH/library.db` | `$USER_DATA_PATH/covers/` | `$USER_DATA_PATH/uploads/` | Directories are created automatically. |
+| Standalone with `LIBRARY_DB_PATH` only | `$LIBRARY_DB_PATH` | `backend/covers/` | `backend/uploads/` | Parent directory of `LIBRARY_DB_PATH` is **not** created by the app; create it first. |
+| Standalone default | `backend/data/library.db` | `backend/covers/` | `backend/uploads/` | `backend/data`, `backend/covers`, and `backend/uploads` are created at startup. |
 
-Bootstrap on every backend start: create directories → open SQLite → enable WAL (`journal_mode = WAL`), `foreign_keys = ON`, `busy_timeout = 5000` → execute `schema.sql` → ensure `covers/placeholder.svg` → seed three default shelves only if `shelves` is empty → full rebuild of `books_fts`.
+`database.js` exports `DATA_DIR`, `COVERS_DIR`, `UPLOADS_DIR`, and `DB_PATH`; `UPLOADS_DIR` is derived from `USER_DATA_PATH` (not a separate environment variable). Uploaded files are copied into `UPLOADS_DIR` before SHA-256 indexing; the original user-selected source file is not modified.
+
+Bootstrap on every backend start: create directories → open SQLite → enable WAL (`journal_mode = WAL`), `foreign_keys = ON`, `busy_timeout = 5000` → execute `schema.sql` → ensure `last_location` column → ensure `covers/placeholder.svg` → seed three default shelves only if `shelves` is empty → full rebuild of `books_fts`.
 
 SQLite will also create `library.db-wal` and `library.db-shm` while in use. When moving/backing up the DB, include all three files after shutting down the app.
 
@@ -123,7 +126,7 @@ SQLite will also create `library.db-wal` and `library.db-shm` while in use. When
    [ -f "$DATA_DIR/library.db-shm" ] && mv "$DATA_DIR/library.db-shm" "$DATA_DIR/library.db-shm.bak-$STAMP"
    ```
 
-   For a standalone dev backend without `USER_DATA_PATH`, use `DATA_DIR=backend/data`. To force regeneration of covers as well, move the nearby `covers/` directory aside; original e-book files are never touched by the app.
+   For a standalone dev backend without `USER_DATA_PATH`, use `DATA_DIR=backend/data`. To force regeneration of covers as well, move the nearby `covers/` directory aside; original e-book files are never touched by the app. Resetting the DB also does not delete copied uploads in `uploads/`; remove or archive those only deliberately after confirming no originals depend on them (uploaded copies are still user data).
 
 3. Restart. A fresh `schema.sql` is applied, `syncBooksFts()` runs, default shelves are seeded, and the placeholder cover is recreated.
 4. Re-scan source folders. Resetting the DB does not delete or modify user book files.
@@ -141,7 +144,7 @@ The first line above is deliberately wrapped as a caution: never run destructive
 
 ## 2. Environment Variables and Ports
 
-No `.env` files exist in the repo and no backend code loads dotenv; export variables in the shell, set them in your service manager, or rely on Electron's own setup. Never commit `.env*` or secret material.
+No `.env` files exist in the repo and no backend code loads dotenv; export variables in the shell, set them in your service manager, or rely on Electron's own setup. Never commit `.env*` or secret material. `COVERS_DIR`, `UPLOADS_DIR`, `DATA_DIR`, and `DB_PATH` are derived paths exported by `backend/db/database.js`, not environment variables; see the path table in Section 1.
 
 | Variable | Read By | Default | Purpose / Behavior |
 | :--- | :--- | :--- | :--- |
@@ -242,11 +245,28 @@ Useful diagnostics:
 - **Electron logs:** launch from a terminal so stdout/stderr are visible. `ELECTRON_ENABLE_LOGGING=1 ./node_modules/.bin/electron .` forwards Chromium console messages. For sandbox-blocked local environments append `--no-sandbox`.
 - **Electron renderer DevTools:** the app does not register a built-in DevTools menu role/shortcut. Options are (a) use browser mode, (b) start Electron with remote debugging and attach, e.g. `./node_modules/.bin/electron --remote-debugging-address=127.0.0.1 --remote-debugging-port=9222 .` for local-only inspection, or (c) temporarily add `mainWindow.webContents.openDevTools()` in `main.js` during development and remove it before delivery. Never expose a remote debugging port on a shared/public interface.
 - **Electron main process:** use `--inspect=5858` (for example `./node_modules/.bin/electron --inspect=5858 .`) and attach a Node inspector; main-process console output also appears in the launching terminal. Main/module changes require full relaunch.
-- **React state:** `LibraryContext` owns books/shelves/modals; `AccessibilityContext` mirrors its settings to `localStorage['folio-accessibility-settings']` and body classes (`scale-*`, `high-contrast`, `dyslexic-font`). Inspect body classes and localStorage in devtools to verify accessibility toggles.
+- **React state:** `LibraryContext` owns books/shelves/modals/drawer filtering and mutations; `AccessibilityContext` mirrors its settings to `localStorage['folio-accessibility-settings']` and body classes (`scale-*` at 90–150 in steps of 10, `high-contrast`, `comfort-dark`, `dyslexic-font`). The single `highContrast` flag toggles both `high-contrast` and `comfort-dark`; there is no separate theme switch. Inspect body classes, localStorage, and computed CSS variables in devtools to verify toggles.
 - **Routing:** use `BrowserRouter`; server SPA fallback supports direct loads in production/Electron. In browser dev, Vite's history fallback handles routes.
 - **Data path mismatch:** API returns numeric IDs; `MOCK_BOOKS`/`MOCK_SHELVES` use string IDs (`left-hand`, `currently-reading`), and mock shelves differ from seeded DB shelves. If IDs look nonnumeric or covers point to `googleusercontent.com`, the app is showing mock fallback data.
 - **Cover images:** backend covers are `/covers/<hash>.<ext>` relative URLs resolved by `normalizeBook` against `API_ORIGIN`. If covers 404, verify `COVERS_DIR`, build/copy of cover files, and that `cover_path` is returned as `/covers/...`. Static covers are cached for a day; hard-reload or clear cache if a cover changed in place.
-- **Scan/gallery timeout:** `api.js` axios timeout is 8s. Large scan requests can appear as “offline/failed” in the modal while the backend completes; check backend logs/DB or run `curl -X POST /api/scan` without the frontend timeout, then call `refreshLibrary()` via reload. Do not assume the scan did not happen.
+- **Scan/gallery timeout:** `api.js` axios timeout is 8s. Large scan requests can appear as “offline/failed” in the modal while the backend completes; check backend logs/DB or run `curl -X POST /api/scan` without the frontend timeout, then call `refreshLibrary()` via reload. Do not assume the scan did not happen. Uploads override the timeout to `120_000` ms, so do not apply this 8s diagnosis to `/api/books/upload`.
+
+#### Theme and Reading-Comfort Debugging
+
+- **Warm Archival palette:** tokens live in `frontend/src/index.css` (`@theme` and `:root`). Key light values are primary `#0f5c7a`, surface `#f8f6f0`, card `#ffffff`, ink `#1e293b`, and muted `#3f4a5a`. The older `#FAF9F6` cream is obsolete; do not hardcode it in new CSS. Comfort Dark remaps tokens to surface `#14171d`, card `#1e222b`, primary `#38bdf8`, muted `#cbd5e1` (plus amber accent `#f59e0b`).
+- **Contrast is not uniformly AAA:** use the measured pairs in [Frontend Guide — Design Tokens and Themes](./04-FRONTEND-GUIDE.md#design-tokens-and-themes); light `outline` on `surface` is about `4.40:1`. Verify any changed token/class pair with a contrast checker instead of assuming the palette name guarantees 7:1.
+- **Reading sanctuary:** `EbookReader` uses `.kindle-shell`, warm desk/paper inline styles, and `--reader-scale`. Comfort Dark omits the inline heritage paper style so CSS variables take over. Zoom is `50%–350%` (`MIN_ZOOM = 0.5`, `MAX_ZOOM = 3.5`, `ZOOM_STEP = 0.25`); Fit Width expands the paper to `95vw`/`maxWidth: 95vw` and relies on `.reader-canvas-wrap` overflow scrolling. Check computed width, container scroll dimensions, and the `aria-pressed`/percentage text when debugging layout.
+- **PDF/text modes:** PDF pages stream from `GET /api/books/:id/file` through PDF.js `usePdfRenderer`; `pdfMode` is `original` or `accessible` (current page text). EPUB/non-PDF content comes from `/books/:id/content`, with HTML sanitized before rendering and an accessible paragraph mode. A `[reader] content unavailable, using preview text` warning means sample preview paragraphs are displayed; inspect the content API status before treating visible text as extracted book content.
+- **Progress persistence:** page changes, scroll (600ms debounce), `pagehide`, `visibilitychange` to hidden, and unmount call `updateBookProgress(book.id, { progress, currentPage, lastLocation })`, which sends both `reading_progress` and `progress` plus optional `last_location`. Inspect the PATCH request/response in Network; an omitted `last_location` preserves the DB location but comes back as `null` in the response.
+- **TTS and voice search:** browser capability checks announce unsupported states. `speechSynthesis` output depends on installed voices for `ar-SA`/`fr-FR`/`en-US`, and voice search requires `SpeechRecognition`/`webkitSpeechRecognition`. A silent button or missing microphone is often an environment limitation; verify `isSupported`/errors in the status region and console.
+
+#### Zero-Typing Upload Debugging
+
+- **Browser pickers:** `ScanFoldersModal` handles two upload inputs. A normal multiple file picker and a `webkitdirectory` folder picker both filter/accept `.epub`/`.pdf` files and immediately call `uploadBooks(files)` → `POST /api/books/upload`. The multipart field is `files` (one part per file), not a folder path or JSON body. Folder-path entry is only the manual/advanced fallback for `POST /api/scan`.
+- **Electron picker:** `window.electronAPI.selectFolders()` returns absolute directory paths and does not upload; selected paths are merged into the scan list and submitted to `POST /api/scan`. Native folder selection is unavailable in a plain browser.
+- **Limits and storage:** `multer` accepts up to 500 files, 512 MiB per file, and 20 fields in `UPLOADS_DIR` (`$USER_DATA_PATH/uploads` or `backend/uploads`), with timestamp/UUID/sanitized-stem destination filenames. SHA-256 indexing then deduplicates. Duplicate uploaded copies are skipped in the index but remain on disk; the app never auto-deletes book files.
+- **Partial success:** accepted upload requests can still return HTTP `200` with a non-empty `errors` array when individual files fail. Inspect `uploaded`, `added`, `duplicatesSkipped`, `found`, `errors`, and `books`, not only the HTTP status. An offline/network failure is converted by `api.js` into a structured `success: false` result with `[api] uploadBooks failed` in the console.
+- **Timeout mismatch:** upload requests use a 120s timeout with no retries and a unique cache key per request, unlike the 8s default reads. If uploads fail in a browser, check CORS/origin (`VITE_API_ORIGIN`), backend logs, multipart form construction, and `UPLOADS_DIR` write access.
 
 ### Electron, IPC, and Preload Debugging
 
@@ -276,8 +296,23 @@ Example: adding `.cbz` (comic archive) or another format. This touches more than
    - Keep parser failures non-fatal: `extractMetadata()` catches errors and falls back to `parseGenericFile()` with filename metadata and a placeholder cover.
 
 3. **Update `backend/services/metadataParser.js`.**
-   - Add `'.cbz': 'CBZ'` (or your extension) to `FORMAT_BY_EXTENSION`. `scanner.js` automatically derives `SUPPORTED_EXTENSIONS` from it; `watcher.js` imports that set too. No separate extension list should be added.
-   - Add a `parseCbz()` function and call it from `extractMetadata()` alongside the existing `EPUB`/`PDF` branches. Return the standard metadata object consumed by `scanner.js`:
+
+   Metadata dispatch uses `createFormatPipeline` from `backend/utils/hof/createFormatPipeline.js` (full contract: [HOF Architecture](./06-HOF-ARCHITECTURE.md)). The registration sequence is intentionally small; an illustrative addition of `CBZ` is fewer than 15 lines:
+
+   ```js
+   const formatPipeline = createFormatPipeline({
+     formatByExtension: FORMAT_BY_EXTENSION,
+     fallbackHandler: parseGenericFormat,
+     onError: (error, { filePath }) => console.warn(`[metadata] ${filePath}: ${error.message}`),
+   })
+     .registerFormat('EPUB', (filePath, context) => parseEpub(filePath, context))
+     .registerFormat('PDF', (filePath, context) => parsePdf(filePath, context))
+     .registerFormat('CBZ', (filePath, context) => parseCbz(filePath, context))
+   ```
+
+   - Add `'.cbz': 'CBZ'` (or your extension) to `FORMAT_BY_EXTENSION` **before** creating `formatPipeline`. `scanner.js` and `watcher.js` automatically derive `SUPPORTED_EXTENSIONS` from it; do not maintain a second extension list.
+   - Implement `parseCbz()` and attach it with `.registerFormat('CBZ', ...)`; `extractMetadata()` should continue delegating to `formatPipeline.extract(filePath, { fileHash, coversDir })` rather than growing an `if/else` format chain. `.registerExtension('.cbz', 'CBZ')` registers a mapping at runtime; `.setFallback(...)` and `.setErrorHandler(...)` configure fallback/error behavior. Keep errors inside the handler so the pipeline's error callback and `parseGenericFile()` fallback still run.
+   - Return the standard metadata object consumed by `scanner.js`:
      ```js
      {
        title,            // string; fallback filenameMetadata(filePath).title
@@ -293,7 +328,7 @@ Example: adding `.cbz` (comic archive) or another format. This touches more than
        coverPath,        // '/covers/<fileHash>.<ext>' via saveCoverBuffer() or placeholder
      }
      ```
-   - For covers, use `saveCoverBuffer({ coversDir, fileHash, buffer, mimeType })` (handles common image types) or `createPlaceholderCover(...)` from the parser module. `fileHash` is the sampled SHA-256 identity passed in by scanner; using it names the cover uniquely.
+   - For covers, use `saveCoverBuffer({ coversDir, fileHash, buffer, mimeType })` (handles common image types) or `createPlaceholderCover(...)` from the parser module. `fileHash` is the SHA-256 identity passed in by scanner; using it names the cover uniquely.
    - For language, use `detectLanguage(rawLanguage, ...texts)` so unsupported language codes fall back (`en`); the DB `CHECK` only permits `ar`/`fr`/`en`.
    - Add a content branch in `extractBookContent(filePath, format)` returning:
      ```js
@@ -310,18 +345,18 @@ Example: adding `.cbz` (comic archive) or another format. This touches more than
 
 4. **Update content/reader/UI touchpoints.**
    - Backend routes need no change if the standard `{ pages, chapters }` shape is used (`GET /api/books/:id/content` returns 422 on thrown extraction errors).
-   - `frontend/src/screens/BookDetails.jsx`: format label currently treats only `EPUB` as reflowable and all others as fixed-layout PDF; generalize this label map.
-   - `frontend/src/components/BookCard.jsx`: add a badge style for the new format (otherwise it falls back to EPUB styling). Colors must meet the project contrast requirements.
-   - Update user-facing copy that enumerates only EPUB/PDF: `ScanFoldersModal.jsx`, `LibraryEmpty.jsx`, `LibraryDashboard.jsx`, root `README.md`, and docs that list supported formats. Grep the repo for `EPUB`/`PDF` before finishing.
+   - `frontend/src/screens/EbookReader.jsx` currently gives the streamed original-page view only to `format === 'PDF'` (`isPdf`), while every other format renders `/content` chapters as text/HTML. A new fixed-layout format therefore needs an explicit reader branch (plus zoom/Fit Width behavior) rather than being treated as EPUB.
+   - `frontend/src/components/BookCard.jsx` (and shelf badge rendering where used) handles format badges; add styling for the new format if it should not fall back to the existing badge treatment. Colors must meet the project contrast requirements.
+   - Update user-facing copy that enumerates only EPUB/PDF: `ScanFoldersModal.jsx`, `LibraryEmpty.jsx`, `LibraryDashboard.jsx`, root `README.md`, and docs that list supported formats. Legacy `screens/BookDetails.jsx` is unrouted; update it only if it is revived. Grep the repo for `EPUB`/`PDF` before finishing.
    - `frontend/src/services/api.js` `normalizeBook()` defaults format to `EPUB` only when missing; it does not reject new formats. Add mock data only if browser dev coverage is desired.
-   - Reader preview/language behavior: once chapters load, direction/typography comes from `BOOK_CONTENT[book.language]` in the current reader; verify RTL/LTR and TTS locale behavior for your format (e.g., Arabic CBZ). Current reader text settings still apply to extracted chapter paragraphs.
+   - Reader preview/language behavior: once chapters load, direction/typography comes from `BOOK_CONTENT[book.language]` in the current reader; verify RTL/LTR and TTS locale behavior for your format (e.g., Arabic CBZ). Content extraction failure logs `[reader]` and shows preview paragraphs from `BOOK_CONTENT`, so do not mistake those for parsed new-format chapters.
 
 5. **Test with realistic fixtures.**
-   - No test suite exists yet. If adding tests, add them to the appropriate package and run `npm --prefix <pkg> test`.
+   - `npm --prefix backend test` runs the backend smoke test (`node scripts/smoke-test.js`) in a temporary `USER_DATA_PATH`; it covers schema/FTS checks, health/static serving, PDF/EPUB metadata, streaming with Range, progress/last_location, metadata PATCH/FTS, and multipart uploads. Frontend has no automated test script yet. If adding tests, add them to the appropriate package and run `npm --prefix <pkg> test`; do not claim coverage the scripts do not exercise.
    - Start backend with a disposable data dir, place a valid sample + malformed sample + duplicate copy in a temp folder, call `POST /api/scan`, inspect `added`/`duplicatesSkipped`/`errors`, then `GET /api/books/:id` and `/content`.
    - Verify: metadata parsed vs fallback, cover file exists under `COVERS_DIR` and is served at `/covers/...`, language constrained to allowed values, duplicate detection (same hash skipped), tag/author joins in DB, content chapters readable, malformed file falls back gracefully, missing file returns 422 on content.
-   - Run `node --check` on every modified backend `.js`, `npm --prefix frontend run lint`, and `npm --prefix frontend run build`; rebuild Electron if main/preload changed.
-   - Update `docs/01-ARCHITECTURE.md`, `docs/02-DATABASE-SCHEMA.md`, `docs/03-API-AND-IPC-REFERENCE.md`, `docs/04-FRONTEND-GUIDE.md`, this handbook, and `DECISIONS.md` (schema/migration and parser choices).
+   - Run `npm --prefix backend test` plus `node --check` on every modified backend `.js`, `npm --prefix frontend run lint`, and `npm --prefix frontend run build`; rebuild Electron if main/preload changed.
+   - Update `docs/01-ARCHITECTURE.md`, `docs/02-DATABASE-SCHEMA.md`, `docs/03-API-AND-IPC-REFERENCE.md`, `docs/04-FRONTEND-GUIDE.md`, `docs/06-HOF-ARCHITECTURE.md` if HOF contracts change, this handbook, and `DECISIONS.md` (schema/migration and parser choices).
 
 ## 5. Packaging and Release Build
 
@@ -424,7 +459,7 @@ Runtime smoke test checklist:
 - Verify `WM_CLASS` on X11 (for example `xprop WM_CLASS` and click the window) is `("folio-accessible-library", "folio-accessible-library")` and matches the desktop entries; on Wayland check app-id/desktop file naming (`folio-accessible-library.desktop`).
 - Check desktop launcher shows custom icon and bilingual name, and `install-desktop-entry.sh` works with a temporary `HOME` if testing in isolation.
 
-**Current verification status:** application source has no automated test suite/test script. Prior verified checks include `node --check` on modified JS, `bash -n`, frontend lint/build, `.deb` and AppImage extraction/desktop-entry validation, `WM_CLASS` inspection on X11, and a single-instance test. Re-run all relevant checks after changes; do not claim tests pass when none exist.
+**Current verification status:** Backend has `npm --prefix backend test` (`node scripts/smoke-test.js`), which exercises database/schema/FTS setup and core APIs in a temporary `USER_DATA_PATH`; it does not build packages or launch Electron. Frontend still has no automated test script. Prior verified checks include the backend smoke test, `node --check` on modified JS, `bash -n`, frontend lint/build, `.deb` and AppImage extraction/desktop-entry validation, `WM_CLASS` inspection on X11, and a single-instance test. Re-run all relevant checks after changes; do not claim frontend tests pass when none exist.
 
 ## 6. Troubleshooting
 
@@ -466,9 +501,11 @@ Runtime smoke test checklist:
 
 ### Accessibility Requirements (WCAG 2.2 AAA Product Standard)
 
-- Warm cream background `#FAF9F6`; contrast target ≥ 7:1; support text scaling (100–150%) and dyslexia-friendly spacing/font toggle.
-- Base font size target ≥ 18px for body content; interactive targets ≥ 48×48px; visible focus states; full keyboard operation.
-- Every drag/gesture interaction needs a non-drag alternative (exemplified by shelf drag/drop vs. “Move to Shelf” dialog).
+- Warm Archival light surface `#f8f6f0` with primary `#0f5c7a`; Comfort Dark (`high-contrast` + `comfort-dark`) surface `#14171d` with primary `#38bdf8`. Contrast target ≥ 7:1; measure actual token pairs — light `outline` on surface is around `4.40:1`, so do not treat the theme name as proof of AAA.
+- Support text scaling (implemented range 90–150% in step 10; default 100%) and dyslexia-friendly spacing/font toggle (`.dyslexic-font`). Global scaling and reader zoom (`50%–350%`) are separate controls.
+- Base font size target ≥ 18px for body content; some typography tokens are 14–16px and remain below that target. Interactive targets ≥ 48×48px; reader zoom/Fit Width controls currently use 44px minimums. Visible focus states and keyboard operation are required.
+- Reading sanctuary: `EbookReader` warm paper/desk styling, Fit Width (`95vw`), original/accessible modes, TOC, TTS, and progress persistence are documented in Sections 3 and [Frontend Guide](./04-FRONTEND-GUIDE.md#reader-readerid).
+- Every drag/gesture interaction needs a non-drag alternative (shelf drag/drop is paired with the “Move to Shelf” dialog); keyboard arrow paging respects RTL/LTR and ignores editable targets.
 - Prefer semantic HTML and ARIA labels; screen-reader live announcements; graceful degradation for TTS and voice search when unsupported.
 - Current code has known accessibility gaps (`04-FRONTEND-GUIDE.md` lists contrast/base-size/modal-focus issues); do not claim full conformance from existing tokens/classes without measuring and testing. Changes to design tokens require contrast verification.
 
@@ -480,6 +517,9 @@ Run after every change set:
 # Frontend (always after frontend edits; also recommended before releases)
 npm --prefix frontend run lint
 npm --prefix frontend run build
+
+# Backend smoke test (temporary USER_DATA_PATH; schema/FTS, core APIs, uploads)
+npm --prefix backend test
 
 # Backend and Electron: syntax-check every modified JS file
 node --check backend/server.js
@@ -500,8 +540,8 @@ bash -n install-desktop-entry.sh
 npm run rebuild
 ```
 
-- **Tests:** there is currently no automated test suite or `test` script in root, frontend, or backend. If you add tests in a package, run `npm --prefix <pkg> test`; do not report tests as passing when none exist. Verification is currently lint + build + `node --check` + targeted runtime/API/Electron checks.
-- **API smoke checks:** start backend with a disposable `USER_DATA_PATH`, verify `/api/health`, exercise the changed endpoint(s) with `curl`, and validate both success and error status codes from [API & IPC Reference](./03-API-AND-IPC-REFERENCE.md).
+- **Tests:** `npm --prefix backend test` runs `backend/scripts/smoke-test.js` in a temporary `USER_DATA_PATH` (schema/FTS, seeded shelves, health/static serving, PDF/EPUB metadata, Range streaming, progress/last_location, metadata PATCH/FTS, multipart uploads, unknown routes). Root and frontend have no `test` script; do not claim frontend/unit coverage when none exists. If you add tests in a package, run `npm --prefix <pkg> test`; verification also requires lint + build + `node --check` + targeted runtime/API/Electron checks.
+- **API smoke checks:** start backend with a disposable `USER_DATA_PATH`, verify `/api/health`, exercise the changed endpoint(s) with `curl` (including `/api/books/upload` for upload changes), and validate both success and error status codes from [API & IPC Reference](./03-API-AND-IPC-REFERENCE.md).
 - **Electron smoke checks:** `npm start`, verify window load, native picker (if IPC touched), close-to-tray behavior, tray Quit, and single-instance focus.
 - **Packaging checks (if packaging/electron/main changed):** `npm run dist`; inspect generated `.deb`/AppImage desktop entries and `app.asar.unpacked`; run unpacked app/installer smoke test. See Section 5.
 

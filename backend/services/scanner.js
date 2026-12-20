@@ -3,7 +3,7 @@ import fs from 'node:fs'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { COVERS_DIR, db } from '../db/database.js'
-import { extractMetadata, FORMAT_BY_EXTENSION } from './metadataParser.js'
+import { extractMetadata, FORMAT_BY_EXTENSION, formatFromPath } from './metadataParser.js'
 
 export const SUPPORTED_EXTENSIONS = new Set(Object.keys(FORMAT_BY_EXTENSION))
 
@@ -95,7 +95,7 @@ function insertBookRecord(filePath, fileHash, stat, metadata) {
   const linkTag = db.prepare('INSERT OR IGNORE INTO book_tags (book_id, tag_id) VALUES (?, ?)')
 
   const insertAll = db.transaction(() => {
-    const format = FORMAT_BY_EXTENSION[path.extname(filePath).toLowerCase()] || 'EPUB'
+    const format = formatFromPath(filePath) || 'EPUB'
     const result = insertBook.run(
       metadata.title || 'Untitled',
       metadata.isbn || null,

@@ -1,18 +1,89 @@
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { Router } from 'express'
-import { COVERS_DIR, db } from '../db/database.js'
+import multer from 'multer'
+import { COVERS_DIR, UPLOADS_DIR, db } from '../db/database.js'
 import { extractBookContent } from '../services/metadataParser.js'
+import { indexFile } from '../services/scanner.js'
 
 const router = Router()
 
 const DEFAULT_PAGE_COUNT = 280
+const UPLOADABLE_EXTENSIONS = new Set(['.epub', '.pdf'])
+const MAX_UPLOAD_FILES = 500
+const MAX_UPLOAD_BYTES = 512 * 1024 * 1024
 
 const FILE_CONTENT_TYPES = {
   PDF: 'application/pdf',
   EPUB: 'application/epub+zip',
   MOBI: 'application/x-mobipocket-ebook',
   AZW3: 'application/vnd.amazon.ebook',
+}
+
+function uploadExtension(originalName) {
+  const normalized = String(originalName || '').replace(/\\/g, '/')
+  return path.extname(path.basename(normalized)).toLowerCase()
+}
+
+function uploadStem(originalName, extension) {
+  const normalized = String(originalName || '').replace(/\\/g, '/')
+  const basename = path.basename(normalized)
+  const withoutExtension = basename.slice(
+    0,
+    Math.max(0, basename.length - extension.length),
+  )
+  const cleaned = withoutExtension
+    .normalize('NFKC')
+    .replace(/[^\p{L}\p{N}._-]+/gu, '-')
+    .replace(/^[-_.]+|[-_.]+$/g, '')
+    .slice(0, 80)
+  return cleaned || 'book'
+}
+
+const upload = multer({
+  storage: multer.diskStorage({
+    destination(_req, _file, callback) {
+      callback(null, UPLOADS_DIR)
+    },
+    filename(_req, file, callback) {
+      const extension = uploadExtension(file.originalname)
+      const stem = uploadStem(file.originalname, extension)
+      callback(null, `${Date.now()}-${crypto.randomUUID()}-${stem}${extension}`)
+    },
+  }),
+  limits: {
+    files: MAX_UPLOAD_FILES,
+    fields: 20,
+    fileSize: MAX_UPLOAD_BYTES,
+  },
+  fileFilter(_req, file, callback) {
+    if (!UPLOADABLE_EXTENSIONS.has(uploadExtension(file.originalname))) {
+      const error = new Error('Only .epub and .pdf files are supported')
+      error.status = 400
+      return callback(error)
+    }
+    return callback(null, true)
+  },
+})
+
+function handleBookFiles(req, res, next) {
+  upload.any()(req, res, (error) => {
+    if (!error) return next()
+    const status =
+      error.code === 'LIMIT_FILE_SIZE'
+        ? 413
+        : error.status && Number.isInteger(error.status)
+          ? error.status
+          : 400
+    const message =
+      error.code === 'LIMIT_FILE_SIZE'
+        ? 'Uploaded file is too large'
+        : error.code === 'LIMIT_FILE_COUNT'
+          ? `No more than ${MAX_UPLOAD_FILES} files can be uploaded at once`
+          : error.message || 'Invalid upload request'
+    return res.status(status).json({ error: message })
+  })
 }
 
 function clampInt(value, min, max, fallback) {
@@ -124,6 +195,20 @@ function buildFtsQuery(raw) {
   return tokens.map((token) => `"${token}"*`).join(' AND ')
 }
 
+function readBookJsonById(id) {
+  const row = db.prepare(`${BOOK_SELECT} WHERE b.id = ?`).get(id)
+  if (!row) return null
+  const tags = db
+    .prepare(
+      `SELECT t.name FROM tags t
+       JOIN book_tags bt ON bt.tag_id = t.id
+       WHERE bt.book_id = ? ORDER BY t.name`,
+    )
+    .all(id)
+    .map((tag) => tag.name)
+  return toBookJson(row, { tags })
+}
+
 router.get('/', (req, res) => {
   const rawLang = typeof req.query.lang === 'string' ? req.query.lang.trim() : 'ALL'
   const lowered = rawLang.toLowerCase()
@@ -154,6 +239,56 @@ router.get('/', (req, res) => {
 
   const books = rows.map((row) => toBookJson(row))
   res.json({ books, total: books.length })
+})
+
+router.post('/upload', handleBookFiles, async (req, res) => {
+  const files = Array.isArray(req.files) ? req.files : []
+  if (files.length === 0) {
+    return res.status(400).json({
+      error: 'No files uploaded. Select one or more .epub or .pdf files.',
+    })
+  }
+
+  const stats = { scanned: 0, added: 0, duplicatesSkipped: 0, errors: [] }
+  const results = []
+
+  for (const file of files) {
+    let outcome
+    try {
+      outcome = await indexFile(file.path, { stats, coversDir: COVERS_DIR })
+    } catch (error) {
+      const message = `Failed to index ${path.basename(file.path)}: ${error.message}`
+      stats.errors.push(message)
+      outcome = { status: 'error', error: error.message }
+    }
+    const book = outcome.id ? readBookJsonById(outcome.id) : null
+    results.push({
+      originalName: file.originalname || path.basename(file.path),
+      fileName: path.basename(file.path),
+      status: outcome.status,
+      id: outcome.id ?? book?.id ?? null,
+      error: outcome.error || null,
+      book,
+    })
+  }
+
+  const books = results.map((entry) => entry.book).filter(Boolean)
+  const found = stats.added + stats.duplicatesSkipped
+
+  return res.json({
+    success: true,
+    uploaded: files.length,
+    scanned: stats.scanned,
+    added: stats.added,
+    duplicatesSkipped: stats.duplicatesSkipped,
+    found,
+    duplicates: stats.duplicatesSkipped,
+    ready: stats.added,
+    errors: stats.errors,
+    books,
+    book: books[0] ?? null,
+    results,
+  })
 })
 
 router.get('/:id/content', async (req, res) => {
@@ -228,8 +363,128 @@ router.get('/:id', (req, res) => {
   if (!Number.isInteger(id) || id <= 0) {
     return res.status(400).json({ error: 'Invalid book id' })
   }
+  const book = readBookJsonById(id)
+  if (!book) return res.status(404).json({ error: 'Book not found' })
+  return res.json(book)
+})
+
+router.patch('/:id', (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Invalid book id' })
+  }
+  const payload = req.body
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return res.status(400).json({ error: 'Request body must be a JSON object' })
+  }
+  const existing = db.prepare('SELECT id FROM books WHERE id = ?').get(id)
+  if (!existing) return res.status(404).json({ error: 'Book not found' })
+
+  const assignments = []
+  const params = []
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'title')) {
+    const title = typeof payload.title === 'string' ? payload.title.trim() : ''
+    if (!title) return res.status(400).json({ error: 'title must not be empty' })
+    assignments.push('title = ?')
+    params.push(title)
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'language')) {
+    const language = String(payload.language ?? '').trim().toLowerCase()
+    if (!['ar', 'fr', 'en'].includes(language)) {
+      return res.status(400).json({ error: 'language must be ar, fr, or en' })
+    }
+    assignments.push('language = ?')
+    params.push(language)
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'description')) {
+    const description =
+      typeof payload.description === 'string' ? payload.description.trim() : ''
+    assignments.push('description = ?')
+    params.push(description || null)
+  }
+
+  if (Object.prototype.hasOwnProperty.call(payload, 'isbn')) {
+    const isbn = typeof payload.isbn === 'string' ? payload.isbn.trim() : ''
+    assignments.push('isbn = ?')
+    params.push(isbn || null)
+  }
+
+  const yearKey = ['year', 'publishedYear', 'published_year'].find((key) =>
+    Object.prototype.hasOwnProperty.call(payload, key),
+  )
+  if (yearKey) {
+    const rawYear = payload[yearKey]
+    if (rawYear === null || rawYear === '') {
+      assignments.push('published_year = ?')
+      params.push(null)
+    } else {
+      const year = Number(rawYear)
+      if (!Number.isInteger(year) || year < 0 || year > 3000) {
+        return res
+          .status(400)
+          .json({ error: 'year must be an integer between 0 and 3000 or null' })
+      }
+      assignments.push('published_year = ?')
+      params.push(year)
+    }
+  }
+
+  let hasAuthorUpdate = false
+  let nextAuthors = []
+  const authorKey = ['author', 'authors'].find((key) =>
+    Object.prototype.hasOwnProperty.call(payload, key),
+  )
+  if (authorKey) {
+    hasAuthorUpdate = true
+    const rawAuthors = payload[authorKey]
+    let list = []
+    if (Array.isArray(rawAuthors)) list = rawAuthors
+    else if (typeof rawAuthors === 'string') list = rawAuthors.split('|')
+    nextAuthors = [
+      ...new Set(
+        list
+          .map((name) => String(name ?? '').trim())
+          .filter(Boolean),
+      ),
+    ]
+  }
+
+  if (assignments.length === 0 && !hasAuthorUpdate) {
+    return res.status(400).json({ error: 'No updatable fields provided' })
+  }
+
+  const applyUpdate = db.transaction(() => {
+    if (assignments.length > 0) {
+      db.prepare(`UPDATE books SET ${assignments.join(', ')} WHERE id = ?`).run(
+        ...params,
+        id,
+      )
+    }
+    if (hasAuthorUpdate) {
+      db.prepare('DELETE FROM book_authors WHERE book_id = ?').run(id)
+      const insertAuthor = db.prepare('INSERT OR IGNORE INTO authors (name) VALUES (?)')
+      const findAuthor = db.prepare('SELECT id FROM authors WHERE name = ?')
+      const linkAuthor = db.prepare(
+        'INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)',
+      )
+      for (const name of nextAuthors) {
+        insertAuthor.run(name)
+        const author = findAuthor.get(name)
+        if (author) linkAuthor.run(id, author.id)
+      }
+    }
+  })
+
+  try {
+    applyUpdate()
+  } catch {
+    return res.status(500).json({ error: 'Unable to update book metadata' })
+  }
+
   const row = db.prepare(`${BOOK_SELECT} WHERE b.id = ?`).get(id)
-  if (!row) return res.status(404).json({ error: 'Book not found' })
   const tags = db
     .prepare(
       `SELECT t.name FROM tags t
@@ -238,7 +493,11 @@ router.get('/:id', (req, res) => {
     )
     .all(id)
     .map((tag) => tag.name)
-  return res.json(toBookJson(row, { tags }))
+
+  return res.json({
+    success: true,
+    book: toBookJson(row, { tags }),
+  })
 })
 
 router.patch('/:id/progress', (req, res) => {

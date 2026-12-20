@@ -13,12 +13,164 @@ process.env.USER_DATA_PATH = tempRoot
 process.env.LIBRARY_DB_PATH = path.join(tempRoot, 'library.db')
 
 checkpoint('Importing database module (loads better-sqlite3)')
-const { db, DB_PATH } = await import('../db/database.js')
+const { db, DB_PATH, COVERS_DIR, UPLOADS_DIR } = await import('../db/database.js')
 checkpoint(`Database module imported (${DB_PATH})`)
 
 checkpoint('Importing server module (express, chokidar, routes, metadata parser)')
 const { startServer, stopServer } = await import('../server.js')
+const { detectLanguage, extractMetadata } = await import('../services/metadataParser.js')
+const { backfillPdfLanguages } = await import('../services/languageBackfill.js')
 checkpoint('Server module imported')
+
+function encodePdfUtf16Hex(text) {
+  return Buffer.from(`\uFEFF${text}`, 'utf16le').swap16().toString('hex').toUpperCase()
+}
+
+function buildPdfWithArabicTitle(title) {
+  const stream = 'BT /F1 12 Tf 20 100 Td (Arabic metadata test) Tj ET'
+  const objects = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>',
+    `<< /Length ${Buffer.byteLength(stream)} >>\nstream\n${stream}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Title <${encodePdfUtf16Hex(title)}> /Language (en-US) >>`,
+  ]
+  let pdf = '%PDF-1.4\n'
+  const offsets = [0]
+  objects.forEach((body, index) => {
+    offsets.push(Buffer.byteLength(pdf))
+    pdf += `${index + 1} 0 obj\n${body}\nendobj\n`
+  })
+  const xrefOffset = Buffer.byteLength(pdf)
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`
+  for (let index = 1; index <= objects.length; index += 1) {
+    pdf += `${String(offsets[index]).padStart(10, '0')} 00000 n \n`
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R /Info 6 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`
+  return Buffer.from(pdf, 'latin1')
+}
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256)
+  for (let index = 0; index < 256; index += 1) {
+    let value = index
+    for (let bit = 0; bit < 8; bit += 1) {
+      value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
+    }
+    table[index] = value >>> 0
+  }
+  return table
+})()
+
+function crc32(buffer) {
+  let crc = 0xffffffff
+  for (const byte of buffer) {
+    crc = CRC32_TABLE[(crc ^ byte) & 0xff] ^ (crc >>> 8)
+  }
+  return (crc ^ 0xffffffff) >>> 0
+}
+
+function buildStoredZip(entries) {
+  const localParts = []
+  const centralParts = []
+  let offset = 0
+  for (const { name, data } of entries) {
+    const nameBuffer = Buffer.from(name, 'utf8')
+    const content = Buffer.isBuffer(data) ? data : Buffer.from(data, 'utf8')
+    const checksum = crc32(content)
+
+    const local = Buffer.alloc(30)
+    local.writeUInt32LE(0x04034b50, 0)
+    local.writeUInt16LE(20, 4)
+    local.writeUInt16LE(0, 6)
+    local.writeUInt16LE(0, 8)
+    local.writeUInt16LE(0, 10)
+    local.writeUInt16LE(0, 12)
+    local.writeUInt32LE(checksum, 14)
+    local.writeUInt32LE(content.length, 18)
+    local.writeUInt32LE(content.length, 22)
+    local.writeUInt16LE(nameBuffer.length, 26)
+    local.writeUInt16LE(0, 28)
+    localParts.push(local, nameBuffer, content)
+
+    const central = Buffer.alloc(46)
+    central.writeUInt32LE(0x02014b50, 0)
+    central.writeUInt16LE(20, 4)
+    central.writeUInt16LE(20, 6)
+    central.writeUInt16LE(0, 8)
+    central.writeUInt16LE(0, 10)
+    central.writeUInt16LE(0, 12)
+    central.writeUInt16LE(0, 14)
+    central.writeUInt32LE(checksum, 16)
+    central.writeUInt32LE(content.length, 20)
+    central.writeUInt32LE(content.length, 24)
+    central.writeUInt16LE(nameBuffer.length, 28)
+    central.writeUInt16LE(0, 30)
+    central.writeUInt16LE(0, 32)
+    central.writeUInt16LE(0, 34)
+    central.writeUInt16LE(0, 36)
+    central.writeUInt32LE(0, 38)
+    central.writeUInt32LE(offset, 42)
+    centralParts.push(central, nameBuffer)
+    offset += local.length + nameBuffer.length + content.length
+  }
+  const centralSize = centralParts.reduce((sum, part) => sum + part.length, 0)
+  const end = Buffer.alloc(22)
+  end.writeUInt32LE(0x06054b50, 0)
+  end.writeUInt16LE(0, 4)
+  end.writeUInt16LE(0, 6)
+  end.writeUInt16LE(entries.length, 8)
+  end.writeUInt16LE(entries.length, 10)
+  end.writeUInt32LE(centralSize, 12)
+  end.writeUInt32LE(offset, 16)
+  end.writeUInt16LE(0, 20)
+  return Buffer.concat([...localParts, ...centralParts, end])
+}
+
+function buildArabicEpub() {
+  return buildStoredZip([
+    { name: 'mimetype', data: Buffer.from('application/epub+zip', 'ascii') },
+    {
+      name: 'META-INF/container.xml',
+      data: `<?xml version="1.0" encoding="UTF-8"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+  <rootfiles>
+    <rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>
+  </rootfiles>
+</container>`,
+    },
+    {
+      name: 'OEBPS/content.opf',
+      data: `<?xml version="1.0" encoding="UTF-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="bookid">
+  <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <dc:title>كتاب عربي من EPUB</dc:title>
+    <dc:creator>مؤلف عربي</dc:creator>
+    <dc:language>en</dc:language>
+    <dc:identifier id="bookid">urn:uuid:smoke-arabic-epub</dc:identifier>
+  </metadata>
+  <manifest>
+    <item id="chapter1" href="chapter1.xhtml" media-type="application/xhtml+xml"/>
+  </manifest>
+  <spine>
+    <itemref idref="chapter1"/>
+  </spine>
+</package>`,
+    },
+    {
+      name: 'OEBPS/chapter1.xhtml',
+      data: `<?xml version="1.0" encoding="UTF-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml">
+  <head><title>الفصل الأول</title></head>
+  <body>
+    <h1>الفصل الأول</h1>
+    <p>هذا نص عربي للاختبار في مكتبة الكتب الإلكترونية.</p>
+  </body>
+</html>`,
+    },
+  ])
+}
 
 const REQUIRED_TABLES = [
   'books',
@@ -88,6 +240,104 @@ try {
   checkpoint('Requesting /')
   const rootResponse = await fetch(`${url}/`)
   assert.equal(rootResponse.status, 200, 'GET / must return HTTP 200')
+
+  checkpoint('Verifying Arabic PDF language detection and backfill')
+  assert.equal(
+    detectLanguage('en-US', 'متن الأجرومية', 'Unknown Author', 'شرح مبسط'),
+    'ar',
+    'Arabic title and text must override misleading PDF metadata language',
+  )
+  assert.equal(
+    detectLanguage('fr-FR', 'Un manuel de programmation', 'Auteur inconnu', 'Texte français'),
+    'fr',
+    'French metadata must remain French without Arabic evidence',
+  )
+  assert.equal(
+    detectLanguage('en', 'Eloquent JavaScript', 'Marijn Haverbeke', 'A modern introduction'),
+    'en',
+    'English metadata must remain English without Arabic evidence',
+  )
+
+  const arabicPdfPath = path.join(tempRoot, 'arabic-metadata-test.pdf')
+  fs.writeFileSync(arabicPdfPath, buildPdfWithArabicTitle('كتاب عربي للاختبار'))
+  const arabicMetadata = await extractMetadata(arabicPdfPath, {
+    fileHash: 'smoke-arabic-pdf',
+    coversDir: COVERS_DIR,
+  })
+  assert.equal(
+    arabicMetadata.language,
+    'ar',
+    'PDF metadata parsing must detect Arabic despite en-US metadata language',
+  )
+  const arabicBookId = Number(
+    db
+      .prepare(
+        `INSERT INTO books (title, file_hash, file_path, format, language, file_size)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      )
+      .run(
+        'كتاب عربي للاختبار',
+        'smoke-arabic-pdf',
+        arabicPdfPath,
+        'PDF',
+        'en',
+        fs.statSync(arabicPdfPath).size,
+      ).lastInsertRowid,
+  )
+  const backfillResult = await backfillPdfLanguages({ force: true })
+  assert.equal(backfillResult.updated, 1, 'Backfill must promote the Arabic PDF to language ar')
+  const storedLanguage = db
+    .prepare('SELECT language FROM books WHERE id = ?')
+    .get(arabicBookId).language
+  assert.equal(storedLanguage, 'ar', 'Backfilled Arabic PDF must be stored as language ar')
+
+  checkpoint('Verifying hash-bound covers and Arabic EPUB detection')
+  assert.match(
+    arabicMetadata.coverPath ?? '',
+    /^\/covers\/smoke-arabic-pdf\.(svg|png|jpg|webp)$/,
+    'PDF cover path must be bound to the file hash',
+  )
+  assert.ok(
+    fs.existsSync(path.join(COVERS_DIR, path.basename(arabicMetadata.coverPath))),
+    'Generated PDF cover must exist on disk',
+  )
+  const secondPdfHash = 'smoke-arabic-pdf-second'
+  const secondPdfMetadata = await extractMetadata(arabicPdfPath, {
+    fileHash: secondPdfHash,
+    coversDir: COVERS_DIR,
+  })
+  assert.match(
+    secondPdfMetadata.coverPath ?? '',
+    /^\/covers\/smoke-arabic-pdf-second\.(svg|png|jpg|webp)$/,
+    'Identical content must still bind covers to the supplied unique hash',
+  )
+  assert.notEqual(
+    secondPdfMetadata.coverPath,
+    arabicMetadata.coverPath,
+    'Different hashes must not overwrite the same cover file',
+  )
+
+  const arabicEpubPath = path.join(tempRoot, 'arabic-metadata-test.epub')
+  fs.writeFileSync(arabicEpubPath, buildArabicEpub())
+  const epubMetadata = await extractMetadata(arabicEpubPath, {
+    fileHash: 'smoke-arabic-epub',
+    coversDir: COVERS_DIR,
+  })
+  assert.equal(
+    epubMetadata.language,
+    'ar',
+    'EPUB metadata parsing must detect Arabic despite en metadata language',
+  )
+  assert.equal(epubMetadata.title, 'كتاب عربي من EPUB', 'EPUB title must be parsed')
+  assert.equal(
+    epubMetadata.coverPath,
+    '/covers/smoke-arabic-epub.svg',
+    'EPUB placeholder cover must be bound to the file hash',
+  )
+  assert.ok(
+    fs.existsSync(path.join(COVERS_DIR, 'smoke-arabic-epub.svg')),
+    'Placeholder cover must exist on disk',
+  )
 
   checkpoint('Verifying raw PDF file streaming with Range support')
   const fakePdfPath = path.join(tempRoot, 'smoke-test.pdf')
@@ -166,6 +416,170 @@ try {
     body: JSON.stringify({ reading_progress: 37, last_location: 'not-json' }),
   })
   assert.equal(invalidPatch.status, 400, 'Malformed last_location must return HTTP 400')
+
+  checkpoint('Verifying metadata PATCH updates normalized relations and FTS')
+  const metadataPatch = await fetch(`${url}/api/books/${testBookId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'عنوان محدث',
+      author: 'مؤلف أول | مؤلف ثانٍ',
+      language: 'ar',
+      year: 1999,
+      isbn: '978-0-00-000000-1',
+      description: 'وصف محدث للكتاب',
+    }),
+  })
+  assert.equal(metadataPatch.status, 200, 'PATCH /api/books/:id must return HTTP 200')
+  const metadataBody = await metadataPatch.json()
+  assert.equal(metadataBody.success, true, 'Metadata PATCH must report success')
+  assert.equal(metadataBody.book.title, 'عنوان محدث', 'Response must expose updated title')
+  assert.equal(metadataBody.book.author, 'مؤلف أول | مؤلف ثانٍ', 'Response must join authors')
+  assert.deepEqual(
+    metadataBody.book.authors,
+    ['مؤلف أول', 'مؤلف ثانٍ'],
+    'Response must expose normalized author names',
+  )
+  assert.equal(metadataBody.book.language, 'ar', 'Response must expose updated language')
+  assert.equal(metadataBody.book.year, 1999, 'Response must expose updated publication year')
+  assert.equal(metadataBody.book.isbn, '978-0-00-000000-1', 'Response must expose updated ISBN')
+  assert.equal(
+    metadataBody.book.description,
+    'وصف محدث للكتاب',
+    'Response must expose updated description',
+  )
+
+  const storedMetadata = db
+    .prepare(
+      'SELECT title, language, isbn, description, published_year FROM books WHERE id = ?',
+    )
+    .get(testBookId)
+  assert.equal(storedMetadata.title, 'عنوان محدث', 'SQLite must store updated title')
+  assert.equal(storedMetadata.language, 'ar', 'SQLite must store updated language')
+  assert.equal(storedMetadata.isbn, '978-0-00-000000-1', 'SQLite must store updated ISBN')
+  assert.equal(storedMetadata.description, 'وصف محدث للكتاب', 'SQLite must store description')
+  assert.equal(storedMetadata.published_year, 1999, 'SQLite must store publication year')
+  const storedAuthors = db
+    .prepare(
+      `SELECT a.name FROM authors a
+       JOIN book_authors ba ON ba.author_id = a.id
+       WHERE ba.book_id = ? ORDER BY a.id ASC`,
+    )
+    .all(testBookId)
+    .map((row) => row.name)
+  assert.deepEqual(
+    storedAuthors,
+    ['مؤلف أول', 'مؤلف ثانٍ'],
+    'book_authors links must be replaced with the patched authors',
+  )
+
+  const ftsResponse = await fetch(`${url}/api/books?q=${encodeURIComponent('محدث')}`)
+  assert.equal(ftsResponse.status, 200, 'FTS search after metadata PATCH must return HTTP 200')
+  const ftsBody = await ftsResponse.json()
+  assert.ok(
+    ftsBody.books.some((book) => book.id === testBookId),
+    'Updated title must be indexed in FTS5',
+  )
+
+  const authorPatch = await fetch(`${url}/api/books/${testBookId}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ author: 'مؤلف ثالث', year: null }),
+  })
+  assert.equal(authorPatch.status, 200, 'PATCH with author and null year must return HTTP 200')
+  const authorBody = await authorPatch.json()
+  assert.deepEqual(
+    authorBody.book.authors,
+    ['مؤلف ثالث'],
+    'Author replacements must remove stale book_authors links',
+  )
+  assert.equal(authorBody.book.year, null, 'Null year must clear published_year')
+  const authorLinkCount = db
+    .prepare('SELECT COUNT(*) AS count FROM book_authors WHERE book_id = ?')
+    .get(testBookId).count
+  assert.equal(authorLinkCount, 1, 'Only the replaced author link must remain')
+
+  const metadataValidationCases = [
+    { body: {}, expectedStatus: 400, label: 'empty metadata PATCH' },
+    { body: { title: '   ' }, expectedStatus: 400, label: 'blank title' },
+    { body: { language: 'de' }, expectedStatus: 400, label: 'unsupported language' },
+    { body: { year: 2020.5 }, expectedStatus: 400, label: 'fractional year' },
+  ]
+  for (const testCase of metadataValidationCases) {
+    const response = await fetch(`${url}/api/books/${testBookId}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(testCase.body),
+    })
+    assert.equal(response.status, testCase.expectedStatus, `${testCase.label} must return HTTP 400`)
+  }
+  const missingBookPatch = await fetch(`${url}/api/books/999999`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'غير موجود' }),
+  })
+  assert.equal(missingBookPatch.status, 404, 'Metadata PATCH for missing book must return HTTP 404')
+
+  checkpoint('Verifying single and duplicate multipart book uploads')
+  const uploadedEpub = buildArabicEpub()
+  const uploadForm = new FormData()
+  uploadForm.append(
+    'files',
+    new Blob([uploadedEpub], { type: 'application/epub+zip' }),
+    'uploaded-book.epub',
+  )
+  const uploadResponse = await fetch(`${url}/api/books/upload`, {
+    method: 'POST',
+    body: uploadForm,
+  })
+  assert.equal(uploadResponse.status, 200, 'POST /api/books/upload must return HTTP 200')
+  const uploadBody = await uploadResponse.json()
+  assert.equal(uploadBody.success, true, 'Upload response must report success')
+  assert.equal(uploadBody.added, 1, 'New uploaded book must be indexed')
+  assert.equal(uploadBody.scanned, 1, 'Upload response must report scanned files')
+  assert.equal(uploadBody.book?.title, 'كتاب عربي من EPUB', 'Upload must return indexed book')
+  const storedUpload = db
+    .prepare('SELECT file_path, format, file_hash FROM books WHERE id = ?')
+    .get(uploadBody.book.id)
+  assert.equal(storedUpload.format, 'EPUB', 'Uploaded file must be stored as EPUB')
+  assert.ok(
+    storedUpload.file_path.startsWith(`${UPLOADS_DIR}${path.sep}`),
+    'Uploaded file must be stored inside the uploads directory',
+  )
+  assert.ok(fs.existsSync(storedUpload.file_path), 'Uploaded file must remain on disk')
+
+  const duplicateForm = new FormData()
+  duplicateForm.append(
+    'file',
+    new Blob([uploadedEpub], { type: 'application/epub+zip' }),
+    'uploaded-book-copy.epub',
+  )
+  const duplicateResponse = await fetch(`${url}/api/books/upload`, {
+    method: 'POST',
+    body: duplicateForm,
+  })
+  assert.equal(duplicateResponse.status, 200, 'Duplicate upload must return HTTP 200')
+  const duplicateBody = await duplicateResponse.json()
+  assert.equal(duplicateBody.added, 0, 'Duplicate upload must not add a second book')
+  assert.equal(duplicateBody.duplicatesSkipped, 1, 'Duplicate upload must be skipped by SHA-256')
+  assert.equal(duplicateBody.book?.id, uploadBody.book.id, 'Duplicate upload must resolve existing book')
+  assert.ok(fs.existsSync(storedUpload.file_path), 'Deduplication must not delete book files')
+
+  const invalidUploadForm = new FormData()
+  invalidUploadForm.append(
+    'files',
+    new Blob(['not an ebook'], { type: 'text/plain' }),
+    'notes.txt',
+  )
+  const invalidUploadResponse = await fetch(`${url}/api/books/upload`, {
+    method: 'POST',
+    body: invalidUploadForm,
+  })
+  assert.equal(
+    invalidUploadResponse.status,
+    400,
+    'Unsupported upload extensions must return HTTP 400',
+  )
 
   checkpoint('Requesting unknown API route')
   const missingResponse = await fetch(`${url}/api/does-not-exist`)

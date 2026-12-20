@@ -1,4 +1,5 @@
 import axios from 'axios'
+import withAsyncPipeline from '../utils/hof/withAsyncPipeline'
 
 const DEV_API_ORIGIN =
   import.meta.env.VITE_API_ORIGIN || 'http://127.0.0.1:5000'
@@ -396,8 +397,8 @@ export const MOCK_BOOKS = [
   },
 ]
 
-export async function fetchBooks({ lang = 'ALL', q = '' } = {}) {
-  try {
+export const fetchBooks = withAsyncPipeline(
+  async ({ lang = 'ALL', q = '' } = {}) => {
     const params = {}
     if (lang && lang !== 'ALL') params.lang = lang
     if (q && q.trim()) params.q = q.trim()
@@ -405,75 +406,223 @@ export async function fetchBooks({ lang = 'ALL', q = '' } = {}) {
     const list = Array.isArray(data) ? data : data?.books
     if (!Array.isArray(list)) throw new Error('Unexpected books response')
     return list.map(normalizeBook)
-  } catch (error) {
-    console.warn('[api] fetchBooks failed, using local mock data:', error.message)
-    await delay(120)
-    return MOCK_BOOKS.map(normalizeBook)
-  }
-}
+  },
+  {
+    cacheTtlMs: 30_000,
+    retries: 2,
+    onError: (error) =>
+      console.warn('[api] fetchBooks failed, using local mock data:', error.message),
+    fallbackValue: async () => {
+      await delay(120)
+      return MOCK_BOOKS.map(normalizeBook)
+    },
+  },
+)
 
-export async function fetchShelves() {
-  try {
+export const fetchShelves = withAsyncPipeline(
+  async () => {
     const { data } = await api.get('/shelves')
     const list = Array.isArray(data) ? data : data?.shelves
     if (!Array.isArray(list)) throw new Error('Unexpected shelves response')
     return list.map(normalizeShelf)
-  } catch (error) {
-    console.warn('[api] fetchShelves failed, using local mock data:', error.message)
-    await delay(80)
-    return MOCK_SHELVES.map(normalizeShelf)
-  }
-}
+  },
+  {
+    cacheTtlMs: 30_000,
+    retries: 2,
+    onError: (error) =>
+      console.warn('[api] fetchShelves failed, using local mock data:', error.message),
+    fallbackValue: async () => {
+      await delay(80)
+      return MOCK_SHELVES.map(normalizeShelf)
+    },
+  },
+)
 
-export async function fetchBook(id) {
-  try {
+export const fetchBook = withAsyncPipeline(
+  async (id) => {
     const { data } = await api.get(`/books/${encodeURIComponent(id)}`)
     return normalizeBook(data)
-  } catch (error) {
-    const mock = MOCK_BOOKS.find((book) => String(book.id) === String(id))
-    if (mock) return normalizeBook(mock)
-    throw error
-  }
-}
+  },
+  {
+    cacheTtlMs: 30_000,
+    retries: 1,
+    onError: (error) => console.warn('[api] fetchBook failed:', error.message),
+    fallbackValue: (error, id) => {
+      const mock = MOCK_BOOKS.find((book) => String(book.id) === String(id))
+      if (mock) return normalizeBook(mock)
+      throw error
+    },
+  },
+)
 
-export async function fetchBookContent(id) {
-  const { data } = await api.get(`/books/${encodeURIComponent(id)}/content`)
-  return {
-    bookId: data?.bookId ?? id,
-    title: data?.title || '',
-    language: data?.language || 'en',
-    format: data?.format || 'EPUB',
-    totalPages: Number(data?.totalPages) || 0,
-    chapters: Array.isArray(data?.chapters) ? data.chapters : [],
-  }
-}
+export const fetchBookContent = withAsyncPipeline(
+  async (id) => {
+    const { data } = await api.get(`/books/${encodeURIComponent(id)}/content`)
+    return {
+      bookId: data?.bookId ?? id,
+      title: data?.title || '',
+      language: data?.language || 'en',
+      format: data?.format || 'EPUB',
+      totalPages: Number(data?.totalPages) || 0,
+      chapters: Array.isArray(data?.chapters) ? data.chapters : [],
+    }
+  },
+  {
+    cacheTtlMs: 30_000,
+    retries: 1,
+  },
+)
 
-export async function createShelf(name) {
-  const trimmed = String(name || '').trim()
-  if (!trimmed) return null
-  try {
+export const createShelf = withAsyncPipeline(
+  async (name) => {
+    const trimmed = String(name || '').trim()
+    if (!trimmed) return null
     const { data } = await api.post('/shelves', { name: trimmed })
     if (data?.shelf) return normalizeShelf(data.shelf)
     throw new Error('Unexpected shelf response')
-  } catch (error) {
-    if (error.response) {
-      console.warn(
-        '[api] createShelf rejected:',
-        error.response.data?.error || error.message,
-      )
-      return null
-    }
-    console.warn('[api] createShelf failed, creating local shelf:', error.message)
-    const isArabic = /[\u0600-\u06FF]/.test(trimmed)
+  },
+  {
+    fallbackValue: (error, name) => {
+      const trimmed = String(name || '').trim()
+      if (!trimmed) return null
+      if (error.status) {
+        console.warn(
+          '[api] createShelf rejected:',
+          error.details?.error || error.message,
+        )
+        return null
+      }
+      console.warn('[api] createShelf failed, creating local shelf:', error.message)
+      const isArabic = /[\u0600-\u06FF]/.test(trimmed)
+      return {
+        id: `shelf-${Date.now()}`,
+        name: trimmed,
+        direction: isArabic ? 'rtl' : 'ltr',
+        colorTheme: 'blue',
+        bookCount: 0,
+        offline: true,
+      }
+    },
+  },
+)
+
+const requestFolderScan = withAsyncPipeline(
+  async (cleaned) => {
+    const { data } = await api.post('/scan', { folders: cleaned })
+    const added = Number(data?.added) || 0
+    const duplicatesSkipped = Number(data?.duplicatesSkipped) || 0
     return {
-      id: `shelf-${Date.now()}`,
-      name: trimmed,
-      direction: isArabic ? 'rtl' : 'ltr',
-      colorTheme: 'blue',
-      bookCount: 0,
-      offline: true,
+      ...data,
+      scanned: Number(data?.scanned) || 0,
+      added,
+      duplicatesSkipped,
+      found: added + duplicatesSkipped,
+      duplicates: duplicatesSkipped,
+      ready: added,
+      errors: Array.isArray(data?.errors) ? data.errors : [],
+      offline: false,
+    }
+  },
+  {
+    fallbackValue: (error) => {
+      const message = error.message || 'تعذّر الاتصال بالخادم المحلي.'
+      console.warn('[api] scanFolders failed:', message)
+      return {
+        scanned: 0,
+        added: 0,
+        duplicatesSkipped: 0,
+        found: 0,
+        duplicates: 0,
+        ready: 0,
+        errors: [message],
+        offline: true,
+      }
+    },
+  },
+)
+
+let uploadRequestSequence = 0
+
+const requestBookUpload = withAsyncPipeline(
+  async (files = []) => {
+    const formData = new FormData()
+    for (const file of files) {
+      formData.append('files', file, file.name || 'book')
+    }
+    const { data } = await api.post('/books/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120_000,
+    })
+    const rawBooks = Array.isArray(data?.books)
+      ? data.books
+      : data?.book
+        ? [data.book]
+        : []
+    const books = rawBooks.map(normalizeBook).filter(Boolean)
+    const added = Number(data?.added) || 0
+    const duplicatesSkipped = Number(data?.duplicatesSkipped) || 0
+    const uploaded = Number(data?.uploaded) || files.length
+    const scanned = Number(data?.scanned ?? uploaded) || 0
+    const found = Number(data?.found ?? added + duplicatesSkipped) || 0
+    return {
+      ...data,
+      success: data?.success !== false,
+      uploaded,
+      scanned,
+      added,
+      duplicatesSkipped,
+      duplicates: duplicatesSkipped,
+      found,
+      ready: Number(data?.ready ?? added) || 0,
+      errors: Array.isArray(data?.errors) ? data.errors : [],
+      books,
+      book: books[0] ?? null,
+      offline: false,
+    }
+  },
+  {
+    retries: 0,
+    cacheKey: () => `upload-${(uploadRequestSequence += 1)}`,
+    fallbackValue: (error) => {
+      const message = error.message || 'تعذّر الاتصال بالخادم المحلي.'
+      console.warn('[api] uploadBooks failed:', message)
+      return {
+        success: false,
+        uploaded: 0,
+        scanned: 0,
+        added: 0,
+        duplicatesSkipped: 0,
+        duplicates: 0,
+        found: 0,
+        ready: 0,
+        errors: [message],
+        books: [],
+        book: null,
+        offline: true,
+      }
+    },
+  },
+)
+
+export async function uploadBooks(files = []) {
+  const list = (Array.isArray(files) ? files : Array.from(files || [])).filter(Boolean)
+  if (list.length === 0) {
+    return {
+      success: false,
+      uploaded: 0,
+      scanned: 0,
+      added: 0,
+      duplicatesSkipped: 0,
+      duplicates: 0,
+      found: 0,
+      ready: 0,
+      errors: ['يرجى اختيار ملف EPUB أو PDF صالح.'],
+      books: [],
+      book: null,
+      offline: false,
     }
   }
+  return requestBookUpload(list)
 }
 
 export async function scanFolders(folders = []) {
@@ -492,74 +641,69 @@ export async function scanFolders(folders = []) {
       offline: false,
     }
   }
-  try {
-    const { data } = await api.post('/scan', { folders: cleaned })
-    const added = Number(data?.added) || 0
-    const duplicatesSkipped = Number(data?.duplicatesSkipped) || 0
-    return {
-      ...data,
-      scanned: Number(data?.scanned) || 0,
-      added,
-      duplicatesSkipped,
-      found: added + duplicatesSkipped,
-      duplicates: duplicatesSkipped,
-      ready: added,
-      errors: Array.isArray(data?.errors) ? data.errors : [],
-      offline: false,
-    }
-  } catch (error) {
-    const message =
-      error.response?.data?.error || error.message || 'تعذّر الاتصال بالخادم المحلي.'
-    console.warn('[api] scanFolders failed:', message)
-    return {
-      scanned: 0,
-      added: 0,
-      duplicatesSkipped: 0,
-      found: 0,
-      duplicates: 0,
-      ready: 0,
-      errors: [message],
-      offline: true,
-    }
-  }
+  return requestFolderScan(cleaned)
 }
 
-export async function moveBookToShelf(bookId, shelfId) {
-  try {
+export const moveBookToShelf = withAsyncPipeline(
+  async (bookId, shelfId) => {
     const { data } = await api.put(
       `/shelves/${encodeURIComponent(shelfId)}/move`,
       { bookId },
     )
     return data
-  } catch (error) {
-    console.warn('[api] moveBookToShelf failed:', error.message)
-    return { success: false, bookId, shelfId, error: error.message, offline: true }
-  }
-}
+  },
+  {
+    fallbackValue: (error, bookId, shelfId) => {
+      console.warn('[api] moveBookToShelf failed:', error.message)
+      return { success: false, bookId, shelfId, error: error.message, offline: true }
+    },
+  },
+)
 
-export async function updateProgress(bookId, progress, lastLocation = null) {
-  const clamped = Math.min(100, Math.max(0, Number(progress) || 0))
-  const payload = { reading_progress: clamped, progress: clamped }
-  if (lastLocation && typeof lastLocation === 'object') {
-    payload.last_location = lastLocation
-  }
-  try {
+export const updateProgress = withAsyncPipeline(
+  async (bookId, progress, lastLocation = null) => {
+    const clamped = Math.min(100, Math.max(0, Number(progress) || 0))
+    const payload = { reading_progress: clamped, progress: clamped }
+    if (lastLocation && typeof lastLocation === 'object') {
+      payload.last_location = lastLocation
+    }
     const { data } = await api.patch(
       `/books/${encodeURIComponent(bookId)}/progress`,
       payload,
     )
     return data
-  } catch (error) {
-    console.warn('[api] updateProgress failed:', error.message)
-    return {
-      success: false,
-      bookId,
-      progress: clamped,
-      last_location: lastLocation,
-      error: error.message,
-      offline: true,
-    }
-  }
-}
+  },
+  {
+    fallbackValue: (error, bookId, progress, lastLocation = null) => {
+      const clamped = Math.min(100, Math.max(0, Number(progress) || 0))
+      console.warn('[api] updateProgress failed:', error.message)
+      return {
+        success: false,
+        bookId,
+        progress: clamped,
+        last_location: lastLocation,
+        error: error.message,
+        offline: true,
+      }
+    },
+  },
+)
+
+export const updateBookMetadata = withAsyncPipeline(
+  async (bookId, updates) => {
+    const { data } = await api.patch(
+      `/books/${encodeURIComponent(bookId)}`,
+      updates,
+    )
+    if (!data || typeof data !== 'object') return null
+    return normalizeBook(data.book || data)
+  },
+  {
+    fallbackValue: (error) => {
+      console.warn('[api] updateBookMetadata failed:', error.message)
+      return null
+    },
+  },
+)
 
 export default api

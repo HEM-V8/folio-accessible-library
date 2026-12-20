@@ -34,7 +34,11 @@ jobs:
             sudo apt-get install -y build-essential python3
           fi
           rm -rf backend/node_modules
-          npm --prefix backend ci --no-audit --no-fund
+          if [ -f backend/package-lock.json ]; then
+            npm --prefix backend ci --no-audit --no-fund
+          else
+            npm --prefix backend install --no-audit --no-fund
+          fi
           npm --prefix backend explore better-sqlite3 -- npm run build-release
 
       - name: Backend syntax check
@@ -44,7 +48,12 @@ jobs:
         run: node --report-on-fatalerror backend/scripts/smoke-test.js
 
       - name: Install frontend dependencies
-        run: npm --prefix frontend install --no-audit --no-fund
+        run: |
+          if [ -f frontend/package-lock.json ]; then
+            npm --prefix frontend ci --no-audit --no-fund
+          else
+            npm --prefix frontend install --no-audit --no-fund
+          fi
 
       - name: Lint frontend
         run: npm --prefix frontend run lint
