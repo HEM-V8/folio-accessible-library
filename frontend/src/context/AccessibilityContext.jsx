@@ -5,10 +5,21 @@ const STORAGE_KEY = 'folio-accessibility-settings'
 
 const AccessibilityContext = createContext(null)
 
+const MIN_FONT_SCALE = 90
+const MAX_FONT_SCALE = 150
+const FONT_SCALE_STEP = 10
+
 const DEFAULT_SETTINGS = {
   fontScale: 100,
   highContrast: false,
   dyslexicFont: false,
+}
+
+function clampFontScale(value) {
+  return Math.min(
+    MAX_FONT_SCALE,
+    Math.max(MIN_FONT_SCALE, Math.round((Number(value) || 100) / FONT_SCALE_STEP) * FONT_SCALE_STEP),
+  )
 }
 
 function loadSettings() {
@@ -17,7 +28,7 @@ function loadSettings() {
     if (!raw) return DEFAULT_SETTINGS
     const parsed = JSON.parse(raw)
     return {
-      fontScale: Math.min(150, Math.max(100, Number(parsed.fontScale) || 100)),
+      fontScale: clampFontScale(parsed.fontScale),
       highContrast: Boolean(parsed.highContrast),
       dyslexicFont: Boolean(parsed.dyslexicFont),
     }
@@ -31,13 +42,14 @@ export function AccessibilityProvider({ children }) {
 
   useEffect(() => {
     const body = document.body
-    for (let scale = 110; scale <= 150; scale += 10) {
+    for (let scale = MIN_FONT_SCALE; scale <= MAX_FONT_SCALE; scale += FONT_SCALE_STEP) {
       body.classList.remove(`scale-${scale}`)
     }
     if (settings.fontScale !== 100) {
       body.classList.add(`scale-${settings.fontScale}`)
     }
     body.classList.toggle('high-contrast', settings.highContrast)
+    body.classList.toggle('comfort-dark', settings.highContrast)
     body.classList.toggle('dyslexic-font', settings.dyslexicFont)
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
@@ -47,21 +59,20 @@ export function AccessibilityProvider({ children }) {
   }, [settings])
 
   const setFontScale = useCallback((value) => {
-    const next = Math.min(150, Math.max(100, Math.round(value / 10) * 10))
-    setSettings((prev) => ({ ...prev, fontScale: next }))
+    setSettings((prev) => ({ ...prev, fontScale: clampFontScale(value) }))
   }, [])
 
   const increaseFont = useCallback(() => {
     setSettings((prev) => ({
       ...prev,
-      fontScale: Math.min(150, prev.fontScale + 10),
+      fontScale: Math.min(MAX_FONT_SCALE, prev.fontScale + FONT_SCALE_STEP),
     }))
   }, [])
 
   const decreaseFont = useCallback(() => {
     setSettings((prev) => ({
       ...prev,
-      fontScale: Math.max(100, prev.fontScale - 10),
+      fontScale: Math.max(MIN_FONT_SCALE, prev.fontScale - FONT_SCALE_STEP),
     }))
   }, [])
 

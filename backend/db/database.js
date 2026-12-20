@@ -24,10 +24,14 @@ export const DATA_DIR = USER_DATA_PATH || path.join(BACKEND_ROOT, 'data')
 export const COVERS_DIR = USER_DATA_PATH
   ? path.join(USER_DATA_PATH, 'covers')
   : path.join(BACKEND_ROOT, 'covers')
+export const UPLOADS_DIR = USER_DATA_PATH
+  ? path.join(USER_DATA_PATH, 'uploads')
+  : path.join(BACKEND_ROOT, 'uploads')
 export const DB_PATH = process.env.LIBRARY_DB_PATH || path.join(DATA_DIR, 'library.db')
 
 fs.mkdirSync(DATA_DIR, { recursive: true })
 fs.mkdirSync(COVERS_DIR, { recursive: true })
+fs.mkdirSync(UPLOADS_DIR, { recursive: true })
 
 const db = new Database(DB_PATH)
 db.pragma('journal_mode = WAL')

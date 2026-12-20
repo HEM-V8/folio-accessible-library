@@ -43,6 +43,7 @@ export default function usePdfRenderer({
   url = '',
   currentPage = 1,
   zoom = DEFAULT_PDF_ZOOM,
+  fitWidth = false,
   mode = 'original',
   containerRef,
   canvasRef,
@@ -161,7 +162,7 @@ export default function usePdfRenderer({
     const observer = new ResizeObserver(update)
     observer.observe(element)
     return () => observer.disconnect()
-  }, [enabled, mode, containerRef])
+  }, [enabled, mode, containerRef, fitWidth])
 
   useEffect(() => {
     if (!enabled || mode !== 'original' || !pdfDoc || !canvasRef?.current) {
@@ -194,7 +195,7 @@ export default function usePdfRenderer({
         const page = await pdfDoc.getPage(pageNumber)
         if (cancelled) return
         const baseViewport = page.getViewport({ scale: 1 })
-        const available = Math.max(280, (containerWidth || 960) - 8)
+        const available = Math.max(280, (containerWidth || 960) - (fitWidth ? 0 : 8))
         const fitToWidthScale = available / baseViewport.width
         const scale = Math.max(0.4, fitToWidthScale * zoom)
         const viewport = page.getViewport({ scale })
@@ -205,6 +206,7 @@ export default function usePdfRenderer({
         canvas.height = Math.max(1, Math.floor(viewport.height * outputScale))
         canvas.style.width = `${Math.floor(viewport.width)}px`
         canvas.style.height = 'auto'
+        canvas.style.maxWidth = 'none'
         canvas.style.aspectRatio = `${viewport.width} / ${viewport.height}`
         const context = canvas.getContext('2d')
         if (!context) return
@@ -235,7 +237,7 @@ export default function usePdfRenderer({
         }
       }
     }
-  }, [enabled, mode, pdfDoc, currentPage, zoom, containerWidth, canvasRef])
+  }, [enabled, mode, pdfDoc, currentPage, zoom, fitWidth, containerWidth, canvasRef])
 
   useEffect(() => {
     if (!enabled || !pdfDoc) return undefined

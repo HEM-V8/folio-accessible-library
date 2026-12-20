@@ -13,7 +13,7 @@ process.env.USER_DATA_PATH = tempRoot
 process.env.LIBRARY_DB_PATH = path.join(tempRoot, 'library.db')
 
 checkpoint('Importing database module (loads better-sqlite3)')
-const { db, DB_PATH, COVERS_DIR } = await import('../db/database.js')
+const { db, DB_PATH, COVERS_DIR, UPLOADS_DIR } = await import('../db/database.js')
 checkpoint(`Database module imported (${DB_PATH})`)
 
 checkpoint('Importing server module (express, chokidar, routes, metadata parser)')
@@ -519,6 +519,67 @@ try {
     body: JSON.stringify({ title: 'غير موجود' }),
   })
   assert.equal(missingBookPatch.status, 404, 'Metadata PATCH for missing book must return HTTP 404')
+
+  checkpoint('Verifying single and duplicate multipart book uploads')
+  const uploadedEpub = buildArabicEpub()
+  const uploadForm = new FormData()
+  uploadForm.append(
+    'files',
+    new Blob([uploadedEpub], { type: 'application/epub+zip' }),
+    'uploaded-book.epub',
+  )
+  const uploadResponse = await fetch(`${url}/api/books/upload`, {
+    method: 'POST',
+    body: uploadForm,
+  })
+  assert.equal(uploadResponse.status, 200, 'POST /api/books/upload must return HTTP 200')
+  const uploadBody = await uploadResponse.json()
+  assert.equal(uploadBody.success, true, 'Upload response must report success')
+  assert.equal(uploadBody.added, 1, 'New uploaded book must be indexed')
+  assert.equal(uploadBody.scanned, 1, 'Upload response must report scanned files')
+  assert.equal(uploadBody.book?.title, 'كتاب عربي من EPUB', 'Upload must return indexed book')
+  const storedUpload = db
+    .prepare('SELECT file_path, format, file_hash FROM books WHERE id = ?')
+    .get(uploadBody.book.id)
+  assert.equal(storedUpload.format, 'EPUB', 'Uploaded file must be stored as EPUB')
+  assert.ok(
+    storedUpload.file_path.startsWith(`${UPLOADS_DIR}${path.sep}`),
+    'Uploaded file must be stored inside the uploads directory',
+  )
+  assert.ok(fs.existsSync(storedUpload.file_path), 'Uploaded file must remain on disk')
+
+  const duplicateForm = new FormData()
+  duplicateForm.append(
+    'file',
+    new Blob([uploadedEpub], { type: 'application/epub+zip' }),
+    'uploaded-book-copy.epub',
+  )
+  const duplicateResponse = await fetch(`${url}/api/books/upload`, {
+    method: 'POST',
+    body: duplicateForm,
+  })
+  assert.equal(duplicateResponse.status, 200, 'Duplicate upload must return HTTP 200')
+  const duplicateBody = await duplicateResponse.json()
+  assert.equal(duplicateBody.added, 0, 'Duplicate upload must not add a second book')
+  assert.equal(duplicateBody.duplicatesSkipped, 1, 'Duplicate upload must be skipped by SHA-256')
+  assert.equal(duplicateBody.book?.id, uploadBody.book.id, 'Duplicate upload must resolve existing book')
+  assert.ok(fs.existsSync(storedUpload.file_path), 'Deduplication must not delete book files')
+
+  const invalidUploadForm = new FormData()
+  invalidUploadForm.append(
+    'files',
+    new Blob(['not an ebook'], { type: 'text/plain' }),
+    'notes.txt',
+  )
+  const invalidUploadResponse = await fetch(`${url}/api/books/upload`, {
+    method: 'POST',
+    body: invalidUploadForm,
+  })
+  assert.equal(
+    invalidUploadResponse.status,
+    400,
+    'Unsupported upload extensions must return HTTP 400',
+  )
 
   checkpoint('Requesting unknown API route')
   const missingResponse = await fetch(`${url}/api/does-not-exist`)

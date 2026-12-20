@@ -83,11 +83,17 @@ const LANGUAGES = [
 ]
 
 const MIN_ZOOM = 0.5
-const MAX_ZOOM = 3
+const MAX_ZOOM = 3.5
 const ZOOM_STEP = 0.25
 
 const TOPBAR_TOOL_CLASS =
   'kindle-tool-btn inline-flex items-center justify-center gap-1.5 min-w-[48px] min-h-[48px] px-2 sm:px-2.5 rounded-lg font-label text-label-md shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
+
+const ZOOM_CONTROL_CLASS =
+  'kindle-tool-btn inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2 rounded-lg font-mono text-title-md font-bold shrink-0 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-40 disabled:cursor-not-allowed'
+
+const FIT_WIDTH_TOOL_CLASS =
+  'kindle-tool-btn inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2 sm:px-2.5 rounded-lg font-label text-label-md shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
 
 const TOPBAR_LABEL_CLASS = 'hidden xl:inline whitespace-nowrap'
 
@@ -235,6 +241,7 @@ function ReaderContent({ book }) {
   const [pdfMode, setPdfMode] = useState('original')
   const [accessibleMode, setAccessibleMode] = useState(false)
   const [zoom, setZoom] = useState(DEFAULT_PDF_ZOOM)
+  const [fitWidth, setFitWidth] = useState(false)
   const [resumeNotice, setResumeNotice] = useState('')
   const [tocOpen, setTocOpen] = useState(false)
   const [liveMessage, setLiveMessage] = useState('')
@@ -276,6 +283,7 @@ function ReaderContent({ book }) {
     url: getBookFileUrl(book.id),
     currentPage,
     zoom,
+    fitWidth,
     mode: pdfMode,
     containerRef: canvasWrapRef,
     canvasRef,
@@ -297,6 +305,9 @@ function ReaderContent({ book }) {
       : 'original'
   const pageCounterLabel = `${cfg.pagePrefix}${clampedPage}${cfg.pageOf}${totalPages}`
   const paperStyle = highContrast ? undefined : getHeritagePaperStyle(cfg.dir)
+  const paperLayoutStyle = fitWidth
+    ? { ...(paperStyle || {}), width: '95vw', maxWidth: '95vw' }
+    : paperStyle
 
   const apiChapter = !isPdf ? chapters[clampedPage - 1] : null
   const pdfFallbackChapter = isPdf ? chapters[clampedPage - 1] : null
@@ -551,6 +562,16 @@ function ReaderContent({ book }) {
     setLiveMessage(`مستوى التكبير ${Math.round(nextZoom * 100)}%`)
   }
 
+  function toggleFitWidth() {
+    const next = !fitWidth
+    setFitWidth(next)
+    setLiveMessage(
+      next
+        ? 'تم تفعيل ملء العرض بنسبة 95% من عرض الشاشة.'
+        : 'تم إيقاف ملء العرض.',
+    )
+  }
+
   const tocItems = useMemo(() => {
     if (isPdf) {
       if (pdfOutline.length > 0) return pdfOutline
@@ -673,37 +694,56 @@ function ReaderContent({ book }) {
             <div
               dir="ltr"
               role="group"
-              aria-label="تكبير عرض القارئ"
+              aria-label="تكبير حجم الصفحة"
               className="inline-flex items-center gap-0.5 shrink-0"
             >
               <button
                 type="button"
-                aria-label="تصغير عرض القارئ"
+                aria-label="تصغير حجم الصفحة (-)"
                 title="تصغير"
                 onClick={() => adjustZoom(-ZOOM_STEP)}
                 disabled={zoom <= MIN_ZOOM}
-                className={`${TOPBAR_TOOL_CLASS} disabled:opacity-40`}
+                className={ZOOM_CONTROL_CLASS}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                  zoom_out
+                <span aria-hidden="true" className="font-mono text-[24px] font-bold leading-none">
+                  -
                 </span>
               </button>
-              <span className="hidden sm:inline-flex items-center justify-center min-w-[56px] min-h-[48px] px-1 font-mono text-mono-badge arch-ink-muted hc-text-muted whitespace-nowrap tabular-nums">
+              <span
+                aria-label="مستوى التكبير الحالي"
+                className="inline-flex items-center justify-center min-w-[54px] min-h-[44px] px-1 font-mono text-mono-badge font-bold arch-ink hc-text whitespace-nowrap tabular-nums"
+              >
                 {Math.round(zoom * 100)}%
               </span>
               <button
                 type="button"
-                aria-label="تكبير عرض القارئ"
+                aria-label="تكبير حجم الصفحة (+)"
                 title="تكبير"
                 onClick={() => adjustZoom(ZOOM_STEP)}
                 disabled={zoom >= MAX_ZOOM}
-                className={`${TOPBAR_TOOL_CLASS} disabled:opacity-40`}
+                className={ZOOM_CONTROL_CLASS}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                  zoom_in
+                <span aria-hidden="true" className="font-mono text-[24px] font-bold leading-none">
+                  +
                 </span>
               </button>
             </div>
+
+            <button
+              type="button"
+              aria-pressed={fitWidth}
+              aria-label="ملء العرض / Fit Width"
+              title="ملء العرض / Fit Width"
+              onClick={toggleFitWidth}
+              className={FIT_WIDTH_TOOL_CLASS}
+            >
+              <span className="hidden xl:inline whitespace-nowrap" aria-hidden="true">
+                ⛶ ملء العرض / Fit Width
+              </span>
+              <span className="xl:hidden" aria-hidden="true">
+                ⛶
+              </span>
+            </button>
 
             <button
               type="button"
@@ -771,7 +811,9 @@ function ReaderContent({ book }) {
 
       <main
         id="reading-page"
-        className="flex-1 w-full max-w-[860px] mx-auto px-page-margin py-6 flex flex-col gap-gutter-lg items-center"
+        className={`flex-1 w-full mx-auto py-6 flex flex-col gap-gutter-lg items-center ${
+          fitWidth ? 'max-w-none px-2 sm:px-4' : 'max-w-[860px] px-page-margin'
+        }`}
       >
         {isPdf && pdfError && !pdfDoc ? (
           <div
@@ -789,8 +831,8 @@ function ReaderContent({ book }) {
           >
             <div
               ref={canvasWrapRef}
-              className="reader-canvas-wrap kindle-page-sheet w-full rounded-sm p-3 sm:p-5 flex items-center justify-center"
-              style={paperStyle}
+              className="reader-canvas-wrap kindle-page-sheet w-full rounded-sm p-3 sm:p-5 flex items-start justify-start"
+              style={paperLayoutStyle}
             >
               {pdfLoading && !pdfDoc ? (
                 <p
@@ -804,7 +846,7 @@ function ReaderContent({ book }) {
                 ref={canvasRef}
                 role="img"
                 aria-label={`صفحة ${clampedPage} من ${totalPages} من كتاب ${book.title}`}
-                className="mx-auto block max-w-full rounded-sm bg-white"
+                className="mx-auto block shrink-0 rounded-sm bg-white"
                 style={{ display: pdfDoc ? 'block' : 'none' }}
               />
             </div>
@@ -816,7 +858,7 @@ function ReaderContent({ book }) {
           <article
             dir={cfg.dir}
             lang={cfg.lang}
-            style={paperStyle}
+            style={paperLayoutStyle}
             className={`reader-surface ${cfg.fontClass} ${cfg.alignClass} kindle-page-sheet min-h-[82vh] rounded-sm px-6 sm:px-14 lg:px-20 py-10 sm:py-14 w-full flex flex-col gap-gutter-lg`}
           >
             <header className="flex flex-col gap-1 pb-gutter-md border-b border-surface-container-high">

@@ -7,10 +7,10 @@ const popoverShadow =
   'shadow-[0_18px_40px_-12px_rgba(30,41,59,0.14),0_2px_8px_-2px_rgba(30,41,59,0.06)]'
 
 const fontButtonClass =
-  'min-h-[48px] rounded-sm border border-surface-container-high bg-surface-card hover:bg-surface-container text-[#1E293B] font-title text-title-md lang-latin transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed'
+  'min-h-[48px] rounded-sm border border-surface-container-high bg-surface-card hover:bg-surface-container text-on-surface font-title text-title-md lang-latin transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed'
 
 const switchRowClass =
-  'w-full min-h-[48px] px-3 rounded-sm hover:bg-surface-container/70 flex items-center justify-between gap-gutter-sm font-label text-label-md text-[#1E293B] lang-ar transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
+  'w-full min-h-[48px] px-3 rounded-sm hover:bg-surface-container/70 flex items-center justify-between gap-gutter-sm font-label text-label-md text-on-surface lang-ar transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
 
 function PopoverSwitch({ id, label, checked, onToggle }) {
   return (
@@ -25,7 +25,7 @@ function PopoverSwitch({ id, label, checked, onToggle }) {
     >
       <span
         id={`${id}-label`}
-        className="flex items-center gap-2.5 text-[#1E293B]"
+        className="flex items-center gap-2.5 text-on-surface"
       >
         {label}
       </span>
@@ -36,8 +36,8 @@ function PopoverSwitch({ id, label, checked, onToggle }) {
         }`}
       >
         <span
-          className={`inline-block w-5 h-5 rounded-full bg-white shadow-sm transform transition-transform duration-state-change ease-state-change ${
-            checked ? '-translate-x-[22px]' : '-translate-x-0.5'
+          className={`inline-block w-5 h-5 rounded-full shadow-sm transform transition-transform duration-state-change ease-state-change ${
+            checked ? 'bg-on-primary -translate-x-[22px]' : 'bg-white -translate-x-0.5'
           }`}
         />
       </span>
@@ -83,9 +83,9 @@ export default function AccessibilityPopover({
     if (direction > 0 && fontScale < 150) {
       increaseFont()
       onAnnounce?.(`تم تكبير حجم النص إلى ${Math.min(150, fontScale + 10)}%.`)
-    } else if (direction < 0 && fontScale > 100) {
+    } else if (direction < 0 && fontScale > 90) {
       decreaseFont()
-      onAnnounce?.(`تم تصغير حجم النص إلى ${Math.max(100, fontScale - 10)}%.`)
+      onAnnounce?.(`تم تصغير حجم النص إلى ${Math.max(90, fontScale - 10)}%.`)
     }
   }
 
@@ -109,10 +109,10 @@ export default function AccessibilityPopover({
         <aside
           id={id}
           aria-label="خيارات إمكانية الوصول والإعدادات"
-          className={`absolute left-0 top-[calc(100%+8px)] z-50 w-80 max-w-[calc(100vw-2rem)] border border-[#E2DDD2] bg-[#FDFBF7] text-[#1E293B] rounded-md p-gutter-md ${popoverShadow} flex flex-col gap-gutter-sm`}
+          className={`absolute left-0 top-[calc(100%+8px)] z-50 w-80 max-w-[calc(100vw-2rem)] border border-surface-container-high bg-surface-card text-on-surface rounded-md p-gutter-md ${popoverShadow} flex flex-col gap-gutter-sm`}
         >
           <div className="flex flex-col gap-1.5">
-            <span className="font-label text-label-md text-[#1E293B] lang-ar">حجم النص</span>
+            <span className="font-label text-label-md text-on-surface lang-ar">حجم النص</span>
             <div
               role="group"
               aria-label="حجم النص"
@@ -122,7 +122,7 @@ export default function AccessibilityPopover({
                 type="button"
                 dir="ltr"
                 aria-label="تصغير النص"
-                disabled={fontScale <= 100}
+                disabled={fontScale <= 90}
                 onClick={() => changeFont(-1)}
                 className={fontButtonClass}
               >
@@ -130,7 +130,7 @@ export default function AccessibilityPopover({
               </button>
               <div
                 aria-live="polite"
-                className="min-h-[48px] rounded-sm bg-surface-container flex items-center justify-center font-mono text-mono-badge text-[#1E293B] tabular-nums"
+                className="min-h-[48px] rounded-sm bg-surface-container flex items-center justify-center font-mono text-mono-badge text-on-surface tabular-nums"
               >
                 {fontScale}%
               </div>
@@ -155,22 +155,22 @@ export default function AccessibilityPopover({
               onAnnounce?.(
                 highContrast
                   ? 'تمت استعادة سمة الورق الدافئ.'
-                  : 'تم تفعيل سمة التباين العالي.',
+                  : 'تم تفعيل سمة التباين الليلي المريح.',
               )
             }}
             label={
               <>
                 <span
-                  className="material-symbols-outlined text-[#1E293B]"
+                  className="material-symbols-outlined text-on-surface"
                   style={{ fontSize: '20px' }}
                   aria-hidden="true"
                 >
                   contrast
                 </span>
-                <span className="flex flex-col items-start gap-0.5 text-[#1E293B]">
-                  <span>تباين عالٍ / High Contrast</span>
-                  <span className="font-body text-label-md text-[#1E293B]">
-                    {highContrast ? 'مفعّل (AAA)' : 'ورق دافئ / Warm Paper'}
+                <span className="flex flex-col items-start gap-0.5 text-on-surface">
+                  <span>تباين ليلي مريح / Comfort High Contrast</span>
+                  <span className="font-body text-label-md text-on-surface-muted">
+                    {highContrast ? 'مفعّل (AAA)' : 'ورق دافئ / Warm Archival'}
                   </span>
                 </span>
               </>
@@ -191,13 +191,13 @@ export default function AccessibilityPopover({
             label={
               <>
                 <span
-                  className="material-symbols-outlined text-[#1E293B]"
+                  className="material-symbols-outlined text-on-surface"
                   style={{ fontSize: '20px' }}
                   aria-hidden="true"
                 >
                   font_download
                 </span>
-                <span className="text-[#1E293B]">خط ميسر لعسر القراءة</span>
+                <span className="text-on-surface">خط ميسر لعسر القراءة</span>
               </>
             }
           />
@@ -209,7 +209,7 @@ export default function AccessibilityPopover({
                 setOpen(false)
                 onAnnounce?.('تم فتح إدارة المجلدات المراقبة.')
               }}
-              className="w-full min-h-[48px] px-3 rounded-sm hover:bg-surface-container/70 flex items-center justify-between font-label text-label-md text-[#1E293B] lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
+              className="w-full min-h-[48px] px-3 rounded-sm hover:bg-surface-container/70 flex items-center justify-between font-label text-label-md text-on-surface lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
             >
               <span className="flex items-center gap-2.5">
                 <span

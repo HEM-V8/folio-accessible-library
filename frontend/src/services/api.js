@@ -541,6 +541,90 @@ const requestFolderScan = withAsyncPipeline(
   },
 )
 
+let uploadRequestSequence = 0
+
+const requestBookUpload = withAsyncPipeline(
+  async (files = []) => {
+    const formData = new FormData()
+    for (const file of files) {
+      formData.append('files', file, file.name || 'book')
+    }
+    const { data } = await api.post('/books/upload', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120_000,
+    })
+    const rawBooks = Array.isArray(data?.books)
+      ? data.books
+      : data?.book
+        ? [data.book]
+        : []
+    const books = rawBooks.map(normalizeBook).filter(Boolean)
+    const added = Number(data?.added) || 0
+    const duplicatesSkipped = Number(data?.duplicatesSkipped) || 0
+    const uploaded = Number(data?.uploaded) || files.length
+    const scanned = Number(data?.scanned ?? uploaded) || 0
+    const found = Number(data?.found ?? added + duplicatesSkipped) || 0
+    return {
+      ...data,
+      success: data?.success !== false,
+      uploaded,
+      scanned,
+      added,
+      duplicatesSkipped,
+      duplicates: duplicatesSkipped,
+      found,
+      ready: Number(data?.ready ?? added) || 0,
+      errors: Array.isArray(data?.errors) ? data.errors : [],
+      books,
+      book: books[0] ?? null,
+      offline: false,
+    }
+  },
+  {
+    retries: 0,
+    cacheKey: () => `upload-${(uploadRequestSequence += 1)}`,
+    fallbackValue: (error) => {
+      const message = error.message || 'تعذّر الاتصال بالخادم المحلي.'
+      console.warn('[api] uploadBooks failed:', message)
+      return {
+        success: false,
+        uploaded: 0,
+        scanned: 0,
+        added: 0,
+        duplicatesSkipped: 0,
+        duplicates: 0,
+        found: 0,
+        ready: 0,
+        errors: [message],
+        books: [],
+        book: null,
+        offline: true,
+      }
+    },
+  },
+)
+
+export async function uploadBooks(files = []) {
+  const list = (Array.isArray(files) ? files : Array.from(files || [])).filter(Boolean)
+  if (list.length === 0) {
+    return {
+      success: false,
+      uploaded: 0,
+      scanned: 0,
+      added: 0,
+      duplicatesSkipped: 0,
+      duplicates: 0,
+      found: 0,
+      ready: 0,
+      errors: ['يرجى اختيار ملف EPUB أو PDF صالح.'],
+      books: [],
+      book: null,
+      offline: false,
+    }
+  }
+  return requestBookUpload(list)
+}
+
 export async function scanFolders(folders = []) {
   const cleaned = (Array.isArray(folders) ? folders : [folders])
     .filter((folder) => typeof folder === 'string' && folder.trim())
