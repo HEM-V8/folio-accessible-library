@@ -8,19 +8,34 @@ import {
   updateBookMetadata as apiUpdateBookMetadata,
   updateProgress as apiUpdateProgress,
 } from '../services/api'
-import { composePredicates, pipe } from '../utils/hof/collectionPipelines'
+import {
+  composeAnyPredicates,
+  composePredicates,
+  createSubstringPredicate,
+  normalizeSearchText,
+  pipe,
+} from '../utils/hof/collectionPipelines'
 
 const LibraryContext = createContext(null)
 
+const SEARCHABLE_BOOK_FIELDS = [
+  (book) => book.title,
+  (book) => book.author,
+  (book) => (Array.isArray(book.authors) ? book.authors.join(' ') : ''),
+  (book) => book.language,
+  (book) => book.format,
+]
+
 function createSearchPredicate(query) {
-  const normalized = String(query || '').trim().toLowerCase()
-  if (!normalized) return null
-  return composePredicates(
-    (book) => String(book.title || '').toLowerCase().includes(normalized),
-    (book) => String(book.author || '').toLowerCase().includes(normalized),
-    (book) => String(book.format || '').toLowerCase().includes(normalized),
-    (book) => String(book.language || '').toLowerCase().includes(normalized),
-  )
+  const tokens = normalizeSearchText(query).split(' ').filter(Boolean)
+  if (tokens.length === 0) return null
+  const createTokenPredicate = (token) =>
+    composeAnyPredicates(
+      SEARCHABLE_BOOK_FIELDS.map((readField) =>
+        createSubstringPredicate(readField, token),
+      ),
+    )
+  return composePredicates(tokens.map(createTokenPredicate))
 }
 
 export function LibraryProvider({ children }) {
@@ -62,6 +77,13 @@ export function LibraryProvider({ children }) {
 
   const announce = useCallback((message) => {
     setAnnouncement(message)
+  }, [])
+
+  const updateSearchQuery = useCallback((nextQuery) => {
+    fetchBooks.clearCache?.()
+    setSearchQuery((previous) =>
+      typeof nextQuery === 'function' ? nextQuery(previous) : nextQuery,
+    )
   }, [])
 
   const dismissAnnouncement = useCallback(() => {
@@ -163,7 +185,7 @@ export function LibraryProvider({ children }) {
       isLoading,
       refreshLibrary,
       searchQuery,
-      setSearchQuery,
+      setSearchQuery: updateSearchQuery,
       filteredBooks,
       booksByShelf,
       isScanModalOpen,
@@ -189,6 +211,7 @@ export function LibraryProvider({ children }) {
       isLoading,
       refreshLibrary,
       searchQuery,
+      updateSearchQuery,
       filteredBooks,
       booksByShelf,
       isScanModalOpen,

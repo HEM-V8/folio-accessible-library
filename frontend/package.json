@@ -4,7 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "sync-pdfjs-assets": "node scripts/sync-pdfjs-assets.js",
+    "predev": "npm run sync-pdfjs-assets",
     "dev": "vite",
+    "prebuild": "npm run sync-pdfjs-assets",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview"

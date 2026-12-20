@@ -185,15 +185,67 @@ function toBookJson(row, { tags = [] } = {}) {
   }
 }
 
-function buildFtsQuery(raw) {
-  const tokens = raw
-    .replace(/["'{}()[\]:^*]/g, ' ')
-    .split(/\s+/)
-    .map((token) => token.trim())
-    .filter(Boolean)
-  if (tokens.length === 0) return ''
+const SEARCH_NOISE_PATTERN = /[^\p{L}\p{N}\p{M}]+/gu
+
+function stripDiacritics(value) {
+  return value.normalize('NFKD').replace(/\p{M}+/gu, '')
+}
+
+function normalizeSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .replace(SEARCH_NOISE_PATTERN, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+function escapeLikePattern(value) {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`)
+}
+
+function createSearchCandidates(normalized) {
+  const tokens = normalized.split(' ')
+  const stripped = stripDiacritics(normalized)
+  const candidates = [
+    ...new Set([
+      normalized,
+      stripped,
+      tokens.join(''),
+      ...tokens,
+      ...stripped.split(' '),
+    ]),
+  ].filter(Boolean)
+  return { tokens, candidates }
+}
+
+function createFtsPrefixQuery(tokens) {
   return tokens.map((token) => `"${token}"*`).join(' AND ')
 }
+
+export function createBookSearchQuery(rawQuery) {
+  const normalized = normalizeSearchText(rawQuery)
+  if (!normalized) return null
+  const { tokens, candidates } = createSearchCandidates(normalized)
+  return {
+    ftsQuery: createFtsPrefixQuery(tokens),
+    likePatterns: candidates.map(
+      (candidate) => `%${escapeLikePattern(candidate)}%`,
+    ),
+  }
+}
+
+function createColumnLikeMatcher(column) {
+  return (patterns) => ({
+    sql: patterns
+      .map(() => `${column} LIKE ? ESCAPE '\\'`)
+      .join(' OR '),
+    params: patterns,
+  })
+}
+
+const matchTitleLike = createColumnLikeMatcher('LOWER(b.title)')
+const matchAuthorNameLike = createColumnLikeMatcher('LOWER(a.name)')
 
 function readBookJsonById(id) {
   const row = db.prepare(`${BOOK_SELECT} WHERE b.id = ?`).get(id)
@@ -214,17 +266,38 @@ router.get('/', (req, res) => {
   const lowered = rawLang.toLowerCase()
   const lang = ['ar', 'fr', 'en'].includes(lowered) ? lowered : 'ALL'
   const q = typeof req.query.q === 'string' ? req.query.q.trim() : ''
-  const matchQuery = buildFtsQuery(q)
+  const search = createBookSearchQuery(q)
 
   let rows
-  if (matchQuery) {
-    const params = [matchQuery]
-    let sql = `${BOOK_SELECT} JOIN books_fts ON books_fts.rowid = b.id WHERE books_fts MATCH ?`
+  if (search) {
+    const titleLike = matchTitleLike(search.likePatterns)
+    const authorLike = matchAuthorNameLike(search.likePatterns)
+    const params = [search.ftsQuery, ...titleLike.params, ...authorLike.params]
+    let sql = `
+      WITH fts_hits AS (
+        SELECT rowid AS book_id, bm25(books_fts) AS rank
+        FROM books_fts
+        WHERE books_fts MATCH ?
+      )
+      ${BOOK_SELECT}
+      LEFT JOIN fts_hits ON fts_hits.book_id = b.id
+      WHERE (
+        fts_hits.book_id IS NOT NULL
+        OR ${titleLike.sql}
+        OR EXISTS (
+          SELECT 1
+          FROM book_authors ba
+          JOIN authors a ON a.id = ba.author_id
+          WHERE ba.book_id = b.id
+            AND (${authorLike.sql})
+        )
+      )`
     if (lang !== 'ALL') {
       sql += ' AND b.language = ?'
       params.push(lang)
     }
-    sql += ' ORDER BY bm25(books_fts) ASC, b.added_at DESC'
+    sql +=
+      ' ORDER BY fts_hits.rank IS NULL, fts_hits.rank ASC, b.added_at DESC'
     rows = db.prepare(sql).all(...params)
   } else {
     const params = []

@@ -45,3 +45,6 @@ install-desktop-entry.sh
 /pnpm-lock.yaml
 /pnpm-workspace.yaml
 /.opencode/
+
+# Generated PDF.js fonts/cmaps copied by Vite from node_modules
+/frontend/public/pdfjs/

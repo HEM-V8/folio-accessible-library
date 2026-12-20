@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAccessibility } from '../context/AccessibilityContext'
 import { useLibrary } from '../context/LibraryContext'
+import ReaderSidebar from '../components/ReaderSidebar'
+import usePdfOutline from '../hooks/usePdfOutline'
 import usePdfRenderer, { DEFAULT_PDF_ZOOM } from '../hooks/usePdfRenderer'
 import useTextToSpeech from '../hooks/useTextToSpeech'
 import { API_ORIGIN, fetchBookContent, getBookFileUrl } from '../services/api'
@@ -90,16 +92,17 @@ const TOPBAR_TOOL_CLASS =
   'kindle-tool-btn inline-flex items-center justify-center gap-1.5 min-w-[48px] min-h-[48px] px-2 sm:px-2.5 rounded-lg font-label text-label-md shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
 
 const ZOOM_CONTROL_CLASS =
-  'kindle-tool-btn inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-2 rounded-lg font-mono text-title-md font-bold shrink-0 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-40 disabled:cursor-not-allowed'
+  'kindle-tool-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] px-2 rounded-md font-mono text-title-md font-bold shrink-0 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-40 disabled:cursor-not-allowed'
 
 const FIT_WIDTH_TOOL_CLASS =
-  'kindle-tool-btn inline-flex items-center justify-center gap-1.5 min-h-[44px] px-2 sm:px-2.5 rounded-lg font-label text-label-md shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
+  'kindle-tool-btn inline-flex items-center justify-center gap-1.5 min-h-[48px] px-2 sm:px-2.5 rounded-md font-label text-label-md shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
 
 const TOPBAR_LABEL_CLASS = 'hidden xl:inline whitespace-nowrap'
 
 const HERITAGE_PAPER_BORDER = '#DFD7C8'
 const HERITAGE_PAPER_BACKGROUND = '#FCFBF7'
 const HERITAGE_DESK_BACKGROUND = '#EFECE4'
+const HERITAGE_TOPBAR_BACKGROUND = '#F8F6F0'
 
 function getHeritagePaperStyle(dir) {
   const isRtl = dir === 'rtl'
@@ -243,10 +246,12 @@ function ReaderContent({ book }) {
   const [zoom, setZoom] = useState(DEFAULT_PDF_ZOOM)
   const [fitWidth, setFitWidth] = useState(false)
   const [resumeNotice, setResumeNotice] = useState('')
-  const [tocOpen, setTocOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [pageDraft, setPageDraft] = useState(null)
   const [liveMessage, setLiveMessage] = useState('')
 
   const canvasRef = useRef(null)
+  const pageInputRef = useRef(null)
   const canvasWrapRef = useRef(null)
   const scrollRatioRef = useRef(initialScrollRatio)
   const initialPageRef = useRef(savedPage)
@@ -276,7 +281,6 @@ function ReaderContent({ book }) {
     numPages: pdfNumPages,
     loading: pdfLoading,
     error: pdfError,
-    outline: pdfOutline,
     pageText: pdfPageText,
   } = usePdfRenderer({
     enabled: isPdf,
@@ -288,6 +292,12 @@ function ReaderContent({ book }) {
     containerRef: canvasWrapRef,
     canvasRef,
     onLoaded: handlePdfLoaded,
+  })
+
+  const pdfOutline = usePdfOutline(pdfDoc, {
+    enabled: isPdf && Boolean(pdfDoc),
+    totalPages: isPdf && pdfDoc ? pdfNumPages : 0,
+    pageLabelPrefix: (BOOK_CONTENT[book.language] || BOOK_CONTENT.en).pagePrefix,
   })
 
   const chapters = useMemo(() => content?.chapters || [], [content])
@@ -303,10 +313,13 @@ function ReaderContent({ book }) {
     : accessibleMode
       ? 'accessible'
       : 'original'
-  const pageCounterLabel = `${cfg.pagePrefix}${clampedPage}${cfg.pageOf}${totalPages}`
   const paperStyle = highContrast ? undefined : getHeritagePaperStyle(cfg.dir)
   const paperLayoutStyle = fitWidth
-    ? { ...(paperStyle || {}), width: '95vw', maxWidth: '95vw' }
+    ? {
+        ...(paperStyle || {}),
+        width: sidebarOpen ? '100%' : '95vw',
+        maxWidth: sidebarOpen ? '100%' : '95vw',
+      }
     : paperStyle
 
   const apiChapter = !isPdf ? chapters[clampedPage - 1] : null
@@ -390,11 +403,6 @@ function ReaderContent({ book }) {
     const timer = setTimeout(() => setResumeNotice(''), 6500)
     return () => clearTimeout(timer)
   }, [resumeNotice])
-
-  useKeyboardNavigation({
-    enabled: tocOpen,
-    onClose: () => setTocOpen(false),
-  })
 
   useEffect(() => {
     latestRef.current = {
@@ -546,6 +554,35 @@ function ReaderContent({ book }) {
     [clampedPage, goToPage],
   )
 
+  function handlePageInputChange(event) {
+    setPageDraft(event.target.value.replace(/\D/g, '').slice(0, 6))
+  }
+
+  function resetPageDraft() {
+    setPageDraft(null)
+  }
+
+  function handlePageInputKeyDown(event) {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    event.stopPropagation()
+    setPageDraft(null)
+    pageInputRef.current?.blur()
+  }
+
+  function handlePageJumpSubmit(event) {
+    event.preventDefault()
+    const rawValue = pageDraft ?? String(clampedPage)
+    const parsed = Number.parseInt(rawValue, 10)
+    if (!Number.isFinite(parsed)) {
+      setPageDraft(null)
+      return
+    }
+    const target = clampPage(parsed, totalPages)
+    setPageDraft(null)
+    goToPage(target)
+  }
+
   useKeyboardNavigation({
     target: 'window',
     isRtl: cfg.dir === 'rtl',
@@ -574,23 +611,33 @@ function ReaderContent({ book }) {
 
   const tocItems = useMemo(() => {
     if (isPdf) {
-      if (pdfOutline.length > 0) return pdfOutline
-      return chapters.slice(0, 100).map((chapter, index) => ({
-        page: index + 1,
-        label: chapter.title || `Page ${index + 1}`,
+      return pdfOutline.items.map((item) => ({
+        key: item.id,
+        page: item.pageNumber,
+        label: item.title,
+        depth: item.depth || 0,
       }))
     }
     if (chapters.length > 0) {
       return chapters.map((chapter, index) => ({
+        key: `chapter-${index + 1}`,
         page: index + 1,
         label: chapter.title || `القسم ${index + 1}`,
+        depth: 0,
       }))
     }
     return [1, 2, 3].map((chapter) => ({
+      key: `preview-${chapter}`,
       page: chapter,
       label: `Chapter ${chapter} / الفصل ${chapter === 1 ? 'الأول' : chapter === 2 ? 'الثاني' : 'الثالث'}`,
+      depth: 0,
     }))
-  }, [isPdf, pdfOutline, chapters])
+  }, [isPdf, pdfOutline.items, chapters])
+
+  const tocLoading = isPdf
+    ? tocItems.length === 0 &&
+      (pdfOutline.loading || (pdfLoading && !pdfDoc))
+    : contentLoading && tocItems.length === 0
 
   const percent = Math.round((clampedPage / totalPages) * 100)
   const textLoading = isPdf
@@ -624,78 +671,88 @@ function ReaderContent({ book }) {
       ) : null}
 
       <header
-        className="kindle-topbar sticky top-0 z-30 flex items-center backdrop-blur-[8px]"
+        className="kindle-topbar sticky top-0 z-30 flex items-center"
         style={{
-          backgroundColor: 'rgba(239, 236, 228, 0.94)',
+          backgroundColor: HERITAGE_TOPBAR_BACKGROUND,
           borderBottomColor: HERITAGE_PAPER_BORDER,
         }}
       >
-        <div className="max-w-[1360px] w-full mx-auto px-2 sm:px-4 lg:px-page-margin h-14 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4">
-          <Link
-            to="/shelves"
-            aria-label="العودة للرف"
-            className="kindle-tool-btn inline-flex items-center gap-1.5 min-h-[48px] px-2.5 rounded-lg font-label text-label-md lang-ar shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-              {cfg.dir === 'rtl' ? 'arrow_forward' : 'arrow_back'}
-            </span>
-            <span className="hidden sm:inline">العودة للرف</span>
-          </Link>
+        <div className="w-full h-full px-2 sm:px-4 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1 shrink-0">
+            <Link
+              to="/shelves"
+              aria-label="العودة للرف"
+              className="kindle-tool-btn inline-flex items-center justify-center gap-1.5 min-w-[48px] min-h-[48px] px-2.5 rounded-lg font-label text-label-md lang-ar shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
+                {cfg.dir === 'rtl' ? 'arrow_forward' : 'arrow_back'}
+              </span>
+              <span className="hidden sm:inline">العودة للرف</span>
+            </Link>
 
-          <div className="flex items-center justify-center gap-2.5 px-2 min-w-0 overflow-hidden">
-            <span
+            <button
+              type="button"
+              aria-expanded={sidebarOpen}
+              aria-controls="reader-sidebar"
+              aria-label="إظهار أو إخفاء الشريط الجانبي"
+              title="الشريط الجانبي"
+              onClick={() => setSidebarOpen((previous) => !previous)}
+              className={`${TOPBAR_TOOL_CLASS} min-w-[48px] px-0`}
+            >
+              <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
+                dock_to_right
+              </span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-center gap-2 sm:gap-3 px-1 sm:px-3 min-w-0">
+            <h1
               dir="auto"
-              className="font-title text-title-md arch-ink hc-text lang-ar min-w-0 truncate"
+              className="font-title text-title-md arch-ink hc-text min-w-0 truncate"
             >
               {book.title}
-            </span>
-            <span className="arch-ink-muted hc-text-muted shrink-0" aria-hidden="true">·</span>
-            <span className="font-body text-body-md arch-ink-muted hc-text-muted lang-ar shrink-0 whitespace-nowrap tabular-nums">
-              {pageCounterLabel}
-            </span>
+            </h1>
+
+            <form
+              onSubmit={handlePageJumpSubmit}
+              dir="ltr"
+              className="inline-flex h-12 shrink-0 items-center rounded-full border border-arch-border bg-surface-card px-1 font-mono text-mono-badge arch-ink shadow-[0_1px_4px_rgba(30,41,59,0.08)] transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-inset focus-within:ring-primary/25"
+            >
+              <label htmlFor="reader-page-jump" className="sr-only">
+                الانتقال إلى صفحة
+              </label>
+              <input
+                ref={pageInputRef}
+                id="reader-page-jump"
+                type="text"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                autoComplete="off"
+                aria-label={`الانتقال السريع إلى صفحة، الصفحة الحالية ${clampedPage} من ${totalPages}`}
+                title="أدخل رقم الصفحة ثم اضغط Enter"
+                value={pageDraft ?? String(clampedPage)}
+                onChange={handlePageInputChange}
+                onBlur={resetPageDraft}
+                onKeyDown={handlePageInputKeyDown}
+                onFocus={(event) => event.currentTarget.select()}
+                className="h-full w-[5ch] min-w-[48px] border-0 bg-transparent px-1 text-center font-mono text-mono-badge font-bold arch-ink outline-none focus:ring-0"
+              />
+              <span aria-hidden="true" className="arch-ink-muted">
+                /
+              </span>
+              <span className="pr-2 tabular-nums arch-ink-muted">{totalPages}</span>
+            </form>
           </div>
 
           <nav
             aria-label="أدوات القارئ"
             className="flex items-center justify-end gap-1 sm:gap-1.5 shrink-0"
           >
-            <button
-              type="button"
-              aria-pressed={effectiveMode === 'accessible'}
-              aria-label="صفحة أصلية / نص ميسر"
-              title="صفحة أصلية / نص ميسر"
-              onClick={() =>
-                setReadingMode(effectiveMode === 'accessible' ? 'original' : 'accessible')
-              }
-              className={TOPBAR_TOOL_CLASS}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                auto_stories
-              </span>
-              <span className={TOPBAR_LABEL_CLASS}>صفحة أصلية / نص ميسر</span>
-            </button>
-
-            <button
-              type="button"
-              aria-pressed={tts.isSpeaking}
-              aria-label={tts.isSpeaking ? 'إيقاف الاستماع الصوتي TTS' : 'استماع TTS'}
-              title="استماع TTS"
-              onClick={handleTtsToggle}
-              className={TOPBAR_TOOL_CLASS}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                {tts.isSpeaking ? 'pause' : 'volume_up'}
-              </span>
-              <span className="hidden lg:inline whitespace-nowrap">
-                {tts.isSpeaking ? 'إيقاف TTS' : 'استماع TTS'}
-              </span>
-            </button>
-
             <div
               dir="ltr"
               role="group"
-              aria-label="تكبير حجم الصفحة"
-              className="inline-flex items-center gap-0.5 shrink-0"
+              aria-label="التحكم في التكبير"
+              className="hidden md:inline-flex items-center gap-0.5 rounded-lg border border-arch-border bg-surface-card px-0.5 shrink-0"
             >
               <button
                 type="button"
@@ -711,7 +768,7 @@ function ReaderContent({ book }) {
               </button>
               <span
                 aria-label="مستوى التكبير الحالي"
-                className="inline-flex items-center justify-center min-w-[54px] min-h-[44px] px-1 font-mono text-mono-badge font-bold arch-ink hc-text whitespace-nowrap tabular-nums"
+                className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] px-1 font-mono text-mono-badge font-bold arch-ink hc-text whitespace-nowrap tabular-nums"
               >
                 {Math.round(zoom * 100)}%
               </span>
@@ -727,94 +784,79 @@ function ReaderContent({ book }) {
                   +
                 </span>
               </button>
+              <span className="w-px h-5 bg-surface-container-high mx-0.5" aria-hidden="true" />
+              <button
+                type="button"
+                aria-pressed={fitWidth}
+                aria-label="ملء العرض / Fit Width"
+                title="ملء العرض / Fit Width"
+                onClick={toggleFitWidth}
+                className={FIT_WIDTH_TOOL_CLASS}
+              >
+                <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
+                  fit_screen
+                </span>
+                <span className="hidden lg:inline whitespace-nowrap">ملء العرض</span>
+              </button>
             </div>
 
             <button
               type="button"
-              aria-pressed={fitWidth}
-              aria-label="ملء العرض / Fit Width"
-              title="ملء العرض / Fit Width"
-              onClick={toggleFitWidth}
-              className={FIT_WIDTH_TOOL_CLASS}
+              aria-pressed={tts.isSpeaking}
+              aria-label={tts.isSpeaking ? 'إيقاف الاستماع الصوتي TTS' : 'استماع TTS'}
+              title="استماع TTS"
+              onClick={handleTtsToggle}
+              className={TOPBAR_TOOL_CLASS}
             >
-              <span className="hidden xl:inline whitespace-nowrap" aria-hidden="true">
-                ⛶ ملء العرض / Fit Width
+              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
+                {tts.isSpeaking ? 'stop_circle' : 'volume_up'}
               </span>
-              <span className="xl:hidden" aria-hidden="true">
-                ⛶
+              <span className={TOPBAR_LABEL_CLASS}>
+                {tts.isSpeaking ? 'إيقاف TTS' : 'استماع TTS'}
               </span>
             </button>
 
             <button
               type="button"
-              aria-expanded={tocOpen}
-              aria-controls="toc-panel"
-              aria-label="الفهرس"
-              title="الفهرس"
-              onClick={() => setTocOpen((prev) => !prev)}
+              aria-pressed={effectiveMode === 'accessible'}
+              aria-label="تبديل وضع النص / التباين"
+              title="وضع النص / التباين"
+              onClick={() =>
+                setReadingMode(effectiveMode === 'accessible' ? 'original' : 'accessible')
+              }
               className={TOPBAR_TOOL_CLASS}
             >
               <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                toc
+                {effectiveMode === 'accessible' ? 'contrast' : 'auto_stories'}
               </span>
-              <span className={TOPBAR_LABEL_CLASS}>الفهرس</span>
+              <span className={TOPBAR_LABEL_CLASS}>النص / التباين</span>
             </button>
           </nav>
         </div>
       </header>
 
-      {tocOpen ? (
-        <aside
-          id="toc-panel"
-          aria-label="فهرس الكتاب"
-          className="fixed top-[58px] end-2 sm:end-8 z-40 w-[min(20rem,calc(100vw-1rem))] max-h-[calc(100vh-80px)] overflow-y-auto bg-surface-card border border-surface-container-high rounded-md p-gutter-md shadow-xl flex flex-col gap-gutter-xs"
-        >
-          <h2 className="font-headline text-title-md arch-ink pb-2 border-b border-surface-container-high">
-            فهرس الفصول
-          </h2>
-          {tocItems.length > 0 ? (
-            <ul className="flex flex-col gap-1">
-              {tocItems.map((item) => {
-                const isActive = item.page === clampedPage
-                return (
-                  <li key={`${item.page}-${item.label}`}>
-                    <button
-                      type="button"
-                      aria-current={isActive ? 'page' : undefined}
-                      onClick={() => {
-                        if (hasRealContent || isPdf) {
-                          goToPage(item.page)
-                        } else {
-                          setLiveMessage(`تم الانتقال إلى الفصل ${item.page}.`)
-                        }
-                        setTocOpen(false)
-                      }}
-                      className={`w-full text-start min-h-[48px] px-3 py-2 rounded-sm font-body text-body-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary ${
-                        isActive
-                          ? 'bg-primary-container text-on-primary-container'
-                          : 'arch-ink hover:bg-surface-container'
-                      }`}
-                    >
-                      {item.label}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          ) : (
-            <p className="font-body text-body-md arch-ink-muted">
-              لا يتوفر فهرس لهذا الملف؛ استخدم أزرار الصفحات للتنقل.
-            </p>
-          )}
-        </aside>
-      ) : null}
+      <div className="flex min-h-0 flex-1 w-full">
+        {sidebarOpen ? (
+          <ReaderSidebar
+            dir={cfg.dir}
+            pdfDoc={pdfDoc}
+            isPdf={isPdf}
+            pdfLoading={pdfLoading}
+            totalPages={totalPages}
+            currentPage={clampedPage}
+            pageLabelPrefix={cfg.pagePrefix}
+            tocItems={tocItems}
+            tocLoading={tocLoading}
+            onSelectPage={goToPage}
+          />
+        ) : null}
 
-      <main
-        id="reading-page"
-        className={`flex-1 w-full mx-auto py-6 flex flex-col gap-gutter-lg items-center ${
-          fitWidth ? 'max-w-none px-2 sm:px-4' : 'max-w-[860px] px-page-margin'
-        }`}
-      >
+        <main
+          id="reading-page"
+          className={`flex-1 min-w-0 w-full mx-auto py-6 flex flex-col gap-gutter-lg items-center ${
+            fitWidth ? 'max-w-none px-2 sm:px-4' : 'max-w-[860px] px-page-margin'
+          }`}
+        >
         {isPdf && pdfError && !pdfDoc ? (
           <div
             role="alert"
@@ -941,7 +983,8 @@ function ReaderContent({ book }) {
             })}
           </nav>
         ) : null}
-      </main>
+        </main>
+      </div>
 
       <p role="status" aria-live="polite" className="sr-only">
         {liveMessage}
@@ -949,7 +992,8 @@ function ReaderContent({ book }) {
 
       <nav
         aria-label="التنقل بين الصفحات"
-        className="pointer-events-none fixed inset-x-0 top-1/2 z-20 flex -translate-y-1/2 items-center justify-between px-2 sm:px-5"
+        data-sidebar-open={sidebarOpen ? 'true' : 'false'}
+        className="reader-side-nav pointer-events-none fixed inset-x-0 top-1/2 z-20 flex -translate-y-1/2 items-center justify-between"
       >
         <button
           type="button"
@@ -957,9 +1001,9 @@ function ReaderContent({ book }) {
           title={cfg.prevLabel}
           onClick={() => changePage(-1)}
           disabled={clampedPage <= 1}
-          className="hc-control-btn reader-page-turn pointer-events-auto inline-flex min-h-[76px] min-w-[52px] items-center justify-center rounded-full border-2 border-surface-container-high bg-surface-card/95 text-primary shadow-xl backdrop-blur-sm transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30 sm:min-h-[92px] sm:min-w-[60px]"
+          className="hc-control-btn reader-page-turn pointer-events-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-arch-border bg-surface-card text-arch-ink shadow-[0_6px_18px_-6px_rgba(30,41,59,0.16)] transition-colors duration-state-change ease-state-change hover:border-primary hover:bg-white hover:text-primary focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '28px' }} aria-hidden="true">
+          <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
             {cfg.prevArrow}
           </span>
         </button>
@@ -970,9 +1014,9 @@ function ReaderContent({ book }) {
           title={cfg.nextLabel}
           onClick={() => changePage(1)}
           disabled={clampedPage >= totalPages}
-          className="hc-control-btn reader-page-turn pointer-events-auto inline-flex min-h-[76px] min-w-[52px] items-center justify-center rounded-full border-2 border-surface-container-high bg-surface-card/95 text-primary shadow-xl backdrop-blur-sm transition-colors duration-state-change ease-state-change hover:bg-primary-container focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30 sm:min-h-[92px] sm:min-w-[60px]"
+          className="hc-control-btn reader-page-turn pointer-events-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-arch-border bg-surface-card text-arch-ink shadow-[0_6px_18px_-6px_rgba(30,41,59,0.16)] transition-colors duration-state-change ease-state-change hover:border-primary hover:bg-white hover:text-primary focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '28px' }} aria-hidden="true">
+          <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
             {cfg.nextArrow}
           </span>
         </button>
