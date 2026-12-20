@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAccessibility } from '../context/AccessibilityContext'
+import { scanFolders } from '../services/api'
 
 const FONT_SCALE_OPTIONS = [90, 100, 120, 140]
 
@@ -70,7 +71,7 @@ export default function Settings() {
     )
   }
 
-  function mergeWatchedFolders(paths) {
+  async function mergeWatchedFolders(paths) {
     const candidates = (Array.isArray(paths) ? paths : [])
       .filter((folder) => typeof folder === 'string')
       .map((folder) => folder.trim())
@@ -81,6 +82,14 @@ export default function Settings() {
     const freshFolders = uniqueCandidates.filter((folder) => !watchedFolders.includes(folder))
     if (freshFolders.length === 0) {
       announce('جميع المجلدات المختارة مضافة مسبقًا.')
+      return false
+    }
+
+    const result = await scanFolders(freshFolders)
+    if (result.success !== true) {
+      announce(
+        result.errors?.[0] || 'تعذّر تسجيل المجلدات للمراقبة. حاول مرة أخرى.',
+      )
       return false
     }
 
@@ -106,7 +115,7 @@ export default function Settings() {
     try {
       const folders = await window.electronAPI.selectFolders()
       if (Array.isArray(folders) && folders.length > 0) {
-        mergeWatchedFolders(folders)
+        await mergeWatchedFolders(folders)
       } else {
         announce('لم يتم اختيار أي مجلد.')
       }
@@ -120,7 +129,7 @@ export default function Settings() {
     }
   }
 
-  function handleManualFolderSubmit(event) {
+  async function handleManualFolderSubmit(event) {
     event.preventDefault()
     const candidates = folderInput
       .split(/[\n,]+/)
@@ -131,7 +140,7 @@ export default function Settings() {
       folderInputRef.current?.focus()
       return
     }
-    if (mergeWatchedFolders(candidates)) {
+    if (await mergeWatchedFolders(candidates)) {
       setFolderInput('')
     }
   }

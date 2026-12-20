@@ -12,7 +12,7 @@ export async function backfillPdfLanguages({ force = false } = {}) {
 
   const rows = db
     .prepare(
-      `SELECT id, file_path
+      `SELECT id, file_path, language
        FROM books
        WHERE UPPER(COALESCE(format, '')) = 'PDF'
          AND COALESCE(language, '') <> 'ar'`,
@@ -25,20 +25,27 @@ export async function backfillPdfLanguages({ force = false } = {}) {
     if (!row.file_path || !fs.existsSync(row.file_path)) continue
     checked += 1
     const language = await detectPdfLanguageFromFile(row.file_path)
-    if (language === 'ar') promoted.push(row.id)
+    if (language === 'ar') promoted.push({ id: row.id, language: row.language })
   }
 
+  let updated = 0
   if (promoted.length > 0) {
-    const update = db.prepare("UPDATE books SET language = 'ar' WHERE id = ?")
-    const applyUpdates = db.transaction((ids) => {
-      for (const id of ids) update.run(id)
+    const update = db.prepare(
+      "UPDATE books SET language = 'ar' WHERE id = ? AND language = ?",
+    )
+    const applyUpdates = db.transaction((candidates) => {
+      let count = 0
+      for (const { id, language } of candidates) {
+        count += update.run(id, language).changes
+      }
+      return count
     })
-    applyUpdates(promoted)
+    updated = applyUpdates(promoted)
   }
 
   db.pragma(`user_version = ${PDF_LANGUAGE_BACKFILL_VERSION}`)
-  if (promoted.length > 0) {
-    console.log(`[language-backfill] Re-detected ${promoted.length} PDF(s) as Arabic`)
+  if (updated > 0) {
+    console.log(`[language-backfill] Re-detected ${updated} PDF(s) as Arabic`)
   }
-  return { skipped: false, checked, updated: promoted.length }
+  return { skipped: false, checked, updated }
 }
