@@ -481,6 +481,52 @@ try {
     'Updated title must be indexed in FTS5',
   )
 
+  checkpoint('Verifying partial search fallback for unspaced titles')
+  const unspacedPdfPath = path.join(
+    tempRoot,
+    'automatetheboringstuffwithpythonnew.pdf',
+  )
+  fs.writeFileSync(unspacedPdfPath, fakePdfContent)
+  const unspacedBookId = Number(
+    insertBook.run(
+      'automatetheboringstuffwithpythonnew.pdf',
+      'smoke-unspaced-python-hash',
+      unspacedPdfPath,
+      'PDF',
+      'en',
+      fakePdfContent.length,
+    ).lastInsertRowid,
+  )
+  const pythonPrefixPath = path.join(tempRoot, 'python-crash-course.pdf')
+  fs.writeFileSync(pythonPrefixPath, fakePdfContent)
+  const pythonPrefixBookId = Number(
+    insertBook.run(
+      'Python Crash Course',
+      'smoke-python-prefix-hash',
+      pythonPrefixPath,
+      'PDF',
+      'en',
+      fakePdfContent.length,
+    ).lastInsertRowid,
+  )
+  const partialSearchResponse = await fetch(
+    `${url}/api/books?q=${encodeURIComponent('python')}`,
+  )
+  assert.equal(
+    partialSearchResponse.status,
+    200,
+    'Partial substring search must return HTTP 200',
+  )
+  const partialSearchBody = await partialSearchResponse.json()
+  assert.ok(
+    partialSearchBody.books.some((book) => book.id === unspacedBookId),
+    'Search for "python" must match "automatetheboringstuffwithpythonnew.pdf"',
+  )
+  assert.ok(
+    partialSearchBody.books.some((book) => book.id === pythonPrefixBookId),
+    'Search for "python" must still return FTS prefix matches',
+  )
+
   const authorPatch = await fetch(`${url}/api/books/${testBookId}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },

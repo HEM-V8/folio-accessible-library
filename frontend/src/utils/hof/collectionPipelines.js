@@ -4,9 +4,34 @@ export function pipe(...stages) {
     steps.reduce((value, stage) => stage(value, ...args), input)
 }
 
-export function composePredicates(...predicates) {
-  const checks = predicates.flat().filter((predicate) => typeof predicate === 'function')
-  return (item, ...args) => checks.every((predicate) => predicate(item, ...args))
+function createPredicateCombinator(combine) {
+  return (...predicates) => {
+    const checks = predicates.flat().filter((predicate) => typeof predicate === 'function')
+    return (item, ...args) => combine(checks, (check) => check(item, ...args))
+  }
+}
+
+export const composePredicates = createPredicateCombinator((checks, evaluate) =>
+  checks.every(evaluate),
+)
+
+export const composeAnyPredicates = createPredicateCombinator((checks, evaluate) =>
+  checks.some(evaluate),
+)
+
+export function normalizeSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/\p{M}+/gu, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+export function createSubstringPredicate(readValue, query) {
+  const needle = normalizeSearchText(query)
+  if (!needle) return () => true
+  return (item) => normalizeSearchText(readValue(item)).includes(needle)
 }
 
 export function createTierPartitioner(itemsPerTier = 5) {
