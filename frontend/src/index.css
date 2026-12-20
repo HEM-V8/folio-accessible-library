@@ -221,6 +221,19 @@ body:is(.high-contrast, .comfort-dark) {
   color: var(--color-on-surface) !important;
 }
 
+body.high-contrast {
+  --color-hc-border: #94a3b8;
+  --color-outline: #f8fafc;
+  --color-outline-strong: #ffffff;
+  --color-arch-border: #94a3b8;
+  --set-border: #94a3b8;
+  --arch-hairline: #94a3b8;
+}
+
+body.high-contrast .border-surface-container-high {
+  border-color: var(--color-hc-border);
+}
+
 @utility duration-state-change {
   transition-duration: 120ms;
 }

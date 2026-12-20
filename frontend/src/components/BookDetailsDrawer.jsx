@@ -67,6 +67,7 @@ function DrawerPanel({
   const panelRef = useRef(null)
   const closeRef = useRef(null)
   const titleInputRef = useRef(null)
+  const restoreFocusOnCloseRef = useRef(true)
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -78,7 +79,12 @@ function DrawerPanel({
       window.clearTimeout(focusTimer)
       document.body.style.overflow = previousOverflow
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
-      if (previousFocus instanceof HTMLElement) previousFocus.focus()
+      if (
+        restoreFocusOnCloseRef.current &&
+        previousFocus instanceof HTMLElement
+      ) {
+        previousFocus.focus()
+      }
     }
   }, [])
 
@@ -125,6 +131,7 @@ function DrawerPanel({
 
   function handleMove() {
     if (isSpeaking && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    restoreFocusOnCloseRef.current = false
     closeDetailsDrawer()
     openMoveModal(book)
   }
