@@ -1,42 +1,57 @@
 import { useState } from 'react'
+import AppIcon from '../components/AppIcon'
 import { useLibrary } from '../context/LibraryContext'
 import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 export default function MoveToShelfModal() {
-  const { moveModalBook, closeMoveModal } = useLibrary()
+  const { moveModalBooks, closeMoveModal } = useLibrary()
+  const isOpen = moveModalBooks.length > 0
 
   useKeyboardNavigation({
-    enabled: Boolean(moveModalBook),
+    enabled: isOpen,
     target: 'window',
     onClose: closeMoveModal,
   })
 
-  if (!moveModalBook) return null
+  if (!isOpen) return null
 
-  return <MoveToShelfDialog key={moveModalBook.id} book={moveModalBook} />
+  return (
+    <MoveToShelfDialog
+      key={moveModalBooks.map((book) => book.id).join('|')}
+      books={moveModalBooks}
+    />
+  )
 }
 
-function MoveToShelfDialog({ book }) {
-  const { shelves, closeMoveModal, moveBookToShelf, addShelf } = useLibrary()
+function MoveToShelfDialog({ books }) {
+  const { shelves, closeMoveModal, moveBooksToShelf, addShelf } = useLibrary()
   const [newShelfOpen, setNewShelfOpen] = useState(false)
   const [newShelfName, setNewShelfName] = useState('')
-  const moveModalBook = book
-  const isArabicBook = moveModalBook.language === 'ar'
+  const isBatch = books.length > 1
+  const singleBook = isBatch ? null : books[0]
+  const isArabicBook = singleBook?.language === 'ar'
+  const bookIds = books.map((book) => book.id)
 
   async function handleCreateAndMove(event) {
     event.preventDefault()
     const shelf = await addShelf(newShelfName)
     if (shelf) {
-      await moveBookToShelf(moveModalBook.id, shelf.id)
+      await moveBooksToShelf(bookIds, shelf.id)
       setNewShelfOpen(false)
       setNewShelfName('')
     }
   }
 
+  function isCurrentShelf(shelf) {
+    return books.every((book) => String(book.shelfId) === String(shelf.id))
+  }
+
   return (
     <div className="fixed inset-0 bg-on-surface/50 flex items-center justify-center p-gutter-lg z-40">
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
-        نافذة نقل الكتاب «{moveModalBook.title}» إلى رف مفتوحة.
+        {isBatch
+          ? `نافذة نقل ${books.length} كتب إلى رف مفتوحة.`
+          : `نافذة نقل الكتاب «${singleBook.title}» إلى رف مفتوحة.`}
       </p>
 
       <section
@@ -49,10 +64,12 @@ function MoveToShelfDialog({ book }) {
         <header className="flex items-start justify-between gap-gutter-md pb-gutter-md border-b border-surface-container-high">
           <div className="flex flex-col gap-gutter-xs">
             <h1 id="move-modal-title" className="font-headline text-headline-lg arch-ink">
-              نقل الكتاب إلى رف
+              {isBatch ? `نقل ${books.length} كتب إلى رف` : 'نقل الكتاب إلى رف'}
             </h1>
             <p id="move-modal-desc" className="font-body text-body-md arch-ink-muted">
-              اختر رفًا أدناه لنقل هذا الكتاب بنقرة واحدة.
+              {isBatch
+                ? `اختر رفًا أدناه لنقل ${books.length} كتب المحددة بنقرة واحدة.`
+                : 'اختر رفًا أدناه لنقل هذا الكتاب بنقرة واحدة.'}
             </p>
           </div>
           <button
@@ -61,61 +78,85 @@ function MoveToShelfDialog({ book }) {
             onClick={closeMoveModal}
             className="hc-control-btn inline-flex items-center justify-center min-w-[52px] min-h-[52px] bg-surface-container hover:bg-primary-container text-on-surface border border-surface-container-high rounded-md shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '26px' }} aria-hidden="true">
-              close
-            </span>
+            <AppIcon name="close" size={26} />
           </button>
         </header>
 
-        <div className="hc-card bg-surface-container border border-surface-container-high rounded-md p-gutter-md flex items-center gap-gutter-lg">
-          <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border border-surface-container-high bg-surface-card shrink-0">
-            <img
-              src={moveModalBook.cover}
-              alt={`غلاف كتاب ${moveModalBook.title}`}
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div
-            dir={isArabicBook ? 'rtl' : 'ltr'}
-            className={`flex flex-col gap-gutter-xs min-w-0 flex-1 ${isArabicBook ? 'text-right lang-ar' : 'text-left lang-latin'}`}
-          >
-            <div className="flex flex-wrap items-center gap-gutter-sm">
-              <span
-                className={`inline-flex items-center px-2.5 py-0.5 rounded-sm font-mono text-mono-badge ${
-                  isArabicBook
-                    ? 'bg-badge-ar-bg text-badge-ar-text'
-                    : 'bg-badge-latin-bg text-badge-latin-text'
-                }`}
-              >
-                [{moveModalBook.language.toUpperCase()}]
-              </span>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-badge-epub-bg text-badge-epub-text font-mono text-mono-badge">
-                {moveModalBook.format}
-              </span>
+        {isBatch ? (
+          <div className="hc-card bg-surface-container border border-surface-container-high rounded-md p-gutter-md flex items-center gap-gutter-lg">
+            <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border border-surface-container-high bg-arch-oak-light flex items-center justify-center text-primary shrink-0">
+              <AppIcon name="library_books" size={32} />
             </div>
-            <h2 className="font-headline text-title-lg arch-ink text-balance">
-              {moveModalBook.title}
-            </h2>
-            <p className="font-body text-body-md arch-ink-muted">
-              {moveModalBook.author} ·{' '}
-              <strong className="font-bold arch-ink">
-                {shelves.find((shelf) => String(shelf.id) === String(moveModalBook.shelfId))?.name ||
-                  'بدون رف'}
-              </strong>
-            </p>
+            <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
+              <span className="inline-flex items-center self-start px-2.5 py-0.5 rounded-sm bg-badge-latin-bg text-badge-latin-text font-mono text-mono-badge">
+                {books.length} كتب
+              </span>
+              <h2 className="font-headline text-title-lg arch-ink text-balance">
+                {books
+                  .slice(0, 3)
+                  .map((book) => book.title || 'كتاب بلا عنوان')
+                  .join('، ')}
+                {books.length > 3 ? ` و${books.length - 3} أخرى` : ''}
+              </h2>
+              <p className="font-body text-body-md arch-ink-muted">
+                سيتم نقل جميع الكتب المحددة إلى الرف الذي تختاره.
+              </p>
+            </div>
           </div>
-        </div>
+        ) : (
+          <div className="hc-card bg-surface-container border border-surface-container-high rounded-md p-gutter-md flex items-center gap-gutter-lg">
+            <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border border-surface-container-high bg-surface-card shrink-0">
+              <img
+                src={singleBook.cover}
+                alt={`غلاف كتاب ${singleBook.title}`}
+                loading="lazy"
+                decoding="async"
+                className="w-full h-full object-cover"
+              />
+            </div>
+            <div
+              dir={isArabicBook ? 'rtl' : 'ltr'}
+              className={`flex flex-col gap-gutter-xs min-w-0 flex-1 ${isArabicBook ? 'text-right lang-ar' : 'text-left lang-latin'}`}
+            >
+              <div className="flex flex-wrap items-center gap-gutter-sm">
+                <span
+                  className={`inline-flex items-center px-2.5 py-0.5 rounded-sm font-mono text-mono-badge ${
+                    isArabicBook
+                      ? 'bg-badge-ar-bg text-badge-ar-text'
+                      : 'bg-badge-latin-bg text-badge-latin-text'
+                  }`}
+                >
+                  [{singleBook.language.toUpperCase()}]
+                </span>
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-sm bg-badge-epub-bg text-badge-epub-text font-mono text-mono-badge">
+                  {singleBook.format}
+                </span>
+              </div>
+              <h2 className="font-headline text-title-lg arch-ink text-balance">
+                {singleBook.title}
+              </h2>
+              <p className="font-body text-body-md arch-ink-muted">
+                {singleBook.author} ·{' '}
+                <strong className="font-bold arch-ink">
+                  {shelves.find(
+                    (shelf) => String(shelf.id) === String(singleBook.shelfId),
+                  )?.name || 'بدون رف'}
+                </strong>
+              </p>
+            </div>
+          </div>
+        )}
 
         <div role="radiogroup" aria-label="الأرفف المتاحة" className="flex flex-col gap-gutter-sm">
           {shelves.map((shelf) => {
-            const isCurrent = moveModalBook.shelfId === shelf.id
+            const isCurrent = isCurrentShelf(shelf)
             return (
               <button
                 key={shelf.id}
                 type="button"
                 role="radio"
                 aria-checked={isCurrent}
-                onClick={() => moveBookToShelf(moveModalBook.id, shelf.id)}
+                onClick={() => moveBooksToShelf(bookIds, shelf.id)}
                 className={`w-full min-h-[56px] px-gutter-lg py-2.5 rounded-md flex items-center justify-between gap-gutter-md text-start transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong ${
                   isCurrent
                     ? 'bg-primary-container text-on-primary-container border-2 border-primary'
@@ -130,9 +171,7 @@ function MoveToShelfDialog({ book }) {
                         : 'bg-surface-container border border-surface-container-high text-on-surface'
                     }`}
                   >
-                    <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-                      {shelf.direction === 'rtl' ? 'folder_open' : 'shelves'}
-                    </span>
+                    <AppIcon name={shelf.direction === 'rtl' ? 'folder_open' : 'shelves'} size={24} />
                   </span>
                   <span className="flex flex-col">
                     <span
@@ -153,9 +192,7 @@ function MoveToShelfDialog({ book }) {
                       : 'text-primary font-label text-label-md'
                   }`}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-                    {isCurrent ? 'check_circle' : 'arrow_forward'}
-                  </span>
+                  <AppIcon name={isCurrent ? 'check_circle' : 'arrow_forward'} size={22} />
                   {isCurrent ? 'الحالي' : null}
                 </span>
               </button>
@@ -169,9 +206,7 @@ function MoveToShelfDialog({ book }) {
           >
             <span className="flex items-center gap-gutter-md">
               <span className="w-11 h-11 rounded-sm bg-primary text-on-primary flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-                  create_new_folder
-                </span>
+                <AppIcon name="create_new_folder" size={24} />
               </span>
               <span className="font-title text-title-md text-on-surface">+ رف جديد</span>
             </span>

@@ -82,10 +82,12 @@ Validation errors and not-found errors use endpoint-specific JSON such as `{ "er
 | `GET` | `/api/books/:id/file` | Stream the original book file with byte-range support |
 | `PATCH` | `/api/books/:id` | Update editable metadata fields |
 | `PATCH` | `/api/books/:id/progress` | Update reading progress and optional `last_location` |
+| `DELETE` | `/api/books/:id` | Remove a library entry (source file untouched) |
+| `POST` | `/api/books/batch-delete` | Remove multiple library entries (source files untouched) |
 | `POST` | `/api/scan` | Register watched folders, scan them, refresh watcher |
 | `GET` | `/api/shelves` | List shelves with book counts |
 | `POST` | `/api/shelves` | Create a shelf |
-| `PUT` | `/api/shelves/:shelfId/move` | Move a book to a shelf (with optional position) |
+| `PUT` | `/api/shelves/:shelfId/move` | Move one or more books to a shelf (with optional position) |
 | `GET` | `/covers/:file` | Static cover images |
 
 ---
@@ -435,6 +437,66 @@ Sets reading progress and optionally stores the reader's last location.
 
 ---
 
+### `DELETE /api/books/:id`
+
+Removes a single book entry from the library database only. The `books` row is deleted inside a transaction; foreign-key cascades remove `book_authors`, `book_tags`, and `shelf_books` links, and the `books_fts_ad` trigger removes the FTS5 row. The source e-book file at `file_path` and any generated cover are never modified or deleted.
+
+**Path parameter:** `id` positive integer.
+
+**Response `200`:**
+
+```json
+{
+  "success": true,
+  "removedIds": [1],
+  "removedCount": 1,
+  "filesDeleted": false
+}
+```
+
+**Responses:**
+
+- `400` `{ "error": "Invalid book id" }` — non-integer or non-positive id.
+- `404` `{ "error": "Book not found" }`
+- `200` as above.
+
+---
+
+### `POST /api/books/batch-delete`
+
+Removes multiple book entries in a single transaction. IDs are deduplicated; missing IDs do not fail the request and are reported in `missingIds`. Only database rows are removed: cascades and FTS triggers run for each removed book, while files on disk (source e-books and covers) remain untouched.
+
+**Request body:**
+
+| Field | Type | Required | Behavior |
+| :--- | :--- | :--- | :--- |
+| `ids` | number[] | Yes | Non-empty array of positive integer book ids. Duplicates are ignored. Any invalid entry rejects the whole request with `400` before deleting anything. |
+
+**Example request:**
+
+```json
+{ "ids": [1, 2, 2] }
+```
+
+**Response `200`:**
+
+```json
+{
+  "success": true,
+  "removedIds": [1, 2],
+  "removedCount": 2,
+  "missingIds": [],
+  "filesDeleted": false
+}
+```
+
+**Responses:**
+
+- `400` `{ "error": "ids must be a non-empty array of positive integer book ids" }`
+- `200` as above, including when every id is missing (`removedIds: []`, `removedCount: 0`, `missingIds: [...]`).
+
+---
+
 ### `POST /api/scan`
 
 Registers folders in `watched_folders`, scans them synchronously, marks them scanned, and refreshes the chokidar watcher. The response is returned after scanning completes; there is no streaming progress.
@@ -574,7 +636,7 @@ Creates a shelf.
 
 ### `PUT /api/shelves/:shelfId/move`
 
-Moves a book to a shelf. A book belongs to at most one shelf: the transaction deletes all existing `shelf_books` rows for the book before inserting the target row.
+Moves one or more books to a shelf in a single transaction. A book belongs to at most one shelf: existing `shelf_books` rows for each target book are deleted before inserting the target membership. Provide either `bookId` (single mode) or `bookIds` (batch mode), not both.
 
 **Path parameter:** `shelfId` positive integer.
 
@@ -582,29 +644,54 @@ Moves a book to a shelf. A book belongs to at most one shelf: the transaction de
 
 | Field | Type | Required | Behavior |
 | :--- | :--- | :--- | :--- |
-| `bookId` | number | Yes | Positive integer; book must exist. |
-| `position` | number | No | If supplied and `Number.isFinite(Number(position))`, stored as `Math.max(0, Math.trunc(Number(position)))`. Otherwise auto-appended as `MAX(position) + 1` on the target shelf (or `0` when empty). |
+| `bookId` | number | Single mode | Positive integer; book must exist. Omit when using `bookIds`. |
+| `bookIds` | number[] | Batch mode | Non-empty array of positive integer book ids; duplicates are deduplicated. Every id must exist or the request returns `404` with `missingIds` and changes nothing. Batch mode ignores `position` and appends each book after the current maximum position on the shelf. |
+| `position` | number | No | Single mode only. If supplied and `Number.isFinite(Number(position))`, stored as `Math.max(0, Math.trunc(Number(position)))`. Otherwise auto-appended as `MAX(position) + 1` on the target shelf (or `0` when empty). |
 
-**Example request:**
+**Example requests:**
 
 ```json
 { "bookId": 1, "position": 3 }
 ```
 
-**Response `200`:**
+```json
+{ "bookIds": [1, 2, 3] }
+```
+
+**Single response `200`:**
 
 ```json
 { "success": true, "shelfId": 2, "bookId": 1, "position": 3 }
 ```
 
+**Batch response `200`:**
+
+```json
+{
+  "success": true,
+  "shelfId": 2,
+  "bookIds": [1, 2, 3],
+  "movedCount": 3,
+  "moves": [
+    { "bookId": 1, "position": 0 },
+    { "bookId": 2, "position": 1 },
+    { "bookId": 3, "position": 2 }
+  ]
+}
+```
+
 **Responses:**
 
-- `400` `{ "error": "Valid shelfId and bookId are required" }` — non-integer or non-positive either ID.
+- `400` `{ "error": "Valid shelfId is required" }` — non-integer or non-positive `shelfId`.
+- `400` `{ "error": "Provide either bookId or bookIds, not both" }`
+- `400` `{ "error": "Valid shelfId and bookId are required" }` — single mode with a missing/invalid `bookId`.
+- `400` `{ "error": "bookIds must be a non-empty array of positive integer book ids" }`
 - `404` `{ "error": "Shelf not found" }`
-- `404` `{ "error": "Book not found" }`
+- `404` `{ "error": "Book not found" }` — single mode.
+- `404` `{ "error": "Book not found", "missingIds": [999] }` — batch mode with one or more missing books; no memberships are changed.
 - `200` as above.
 
-Positions are not compacted or unique; moving away leaves gaps; moving the same book to the same shelf with no `position` deletes and re-appends it. There is no batch reorder endpoint. See `docs/02-DATABASE-SCHEMA.md#shelf-ordering-shelf_booksposition` for the full semantics.
+Positions are not compacted or unique; moving away leaves gaps; moving the same book to the same shelf with no `position` deletes and re-appends it. Batch moves validate all books before mutating and then delete/re-insert memberships sequentially in one transaction, so duplicate rows cannot appear. There is no batch reorder endpoint. See `docs/02-DATABASE-SCHEMA.md#shelf-ordering-shelf_booksposition` for the full semantics.
 
 ---
 

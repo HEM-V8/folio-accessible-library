@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" role="img" aria-labelledby="title desc">
+  <title id="title">Focused beam in a quiet room</title>
+  <desc id="desc">A single golden point of light radiates through concentric blue rings above a desk line.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#101D33"/>
+      <stop offset="1" stop-color="#1D3554"/>
+    </linearGradient>
+    <radialGradient id="focus" cx="0.5" cy="0.42" r="0.55">
+      <stop offset="0" stop-color="#F0C975" stop-opacity="0.62"/>
+      <stop offset="0.35" stop-color="#D9A84E" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#D9A84E" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <g stroke="#B6CFE2" stroke-width="1" opacity="0.12">
+    <path d="M80 0 V600 M160 0 V600 M240 0 V600 M320 0 V600"/>
+    <path d="M0 100 H400 M0 200 H400 M0 300 H400 M0 400 H400 M0 500 H400"/>
+  </g>
+  <rect width="400" height="600" fill="url(#focus)"/>
+  <g fill="none" stroke="#8FB1CC">
+    <circle cx="200" cy="252" r="66" stroke-width="2.5" opacity="0.72"/>
+    <circle cx="200" cy="252" r="104" stroke-width="2" opacity="0.48"/>
+    <circle cx="200" cy="252" r="142" stroke-width="1.6" opacity="0.3"/>
+    <circle cx="200" cy="252" r="178" stroke-width="1.2" opacity="0.18"/>
+  </g>
+  <path d="M180 286 L220 286 L320 458 L80 458 Z" fill="#E9C06F" opacity="0.12"/>
+  <circle cx="200" cy="252" r="24" fill="#F0CE82"/>
+  <circle cx="200" cy="252" r="38" fill="none" stroke="#F0CE82" stroke-width="2" opacity="0.6"/>
+  <path d="M52 472 H348" stroke="#D8E4EF" stroke-width="4" stroke-linecap="round" opacity="0.85"/>
+  <path d="M116 508 H284 L268 534 H132 Z" fill="#0B1728" stroke="#8FB1CC" stroke-width="2"/>
+  <rect x="164" y="486" width="72" height="12" rx="3" fill="#D8E4EF" opacity="0.72"/>
+  <circle cx="200" cy="556" r="6" fill="#E9C06F"/>
+  <rect x="28" y="28" width="344" height="544" rx="4" fill="none" stroke="#D8E4EF" stroke-width="1.2" opacity="0.28"/>
+</svg>

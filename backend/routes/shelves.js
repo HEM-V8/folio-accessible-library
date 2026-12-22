@@ -58,38 +58,107 @@ router.post('/', (req, res) => {
 
 router.put('/:shelfId/move', (req, res) => {
   const shelfId = Number(req.params.shelfId)
-  const bookId = Number(req.body?.bookId)
-  if (!Number.isInteger(shelfId) || shelfId <= 0 || !Number.isInteger(bookId) || bookId <= 0) {
-    return res.status(400).json({ error: 'Valid shelfId and bookId are required' })
+  if (!Number.isInteger(shelfId) || shelfId <= 0) {
+    return res.status(400).json({ error: 'Valid shelfId is required' })
+  }
+
+  const body = req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+    ? req.body
+    : {}
+  const isBatch = Object.prototype.hasOwnProperty.call(body, 'bookIds')
+
+  if (isBatch && Object.prototype.hasOwnProperty.call(body, 'bookId')) {
+    return res.status(400).json({ error: 'Provide either bookId or bookIds, not both' })
+  }
+
+  let bookIds
+  if (isBatch) {
+    if (!Array.isArray(body.bookIds) || body.bookIds.length === 0) {
+      return res.status(400).json({
+        error: 'bookIds must be a non-empty array of positive integer book ids',
+      })
+    }
+    bookIds = []
+    const seen = new Set()
+    for (const rawBookId of body.bookIds) {
+      const bookId = Number(rawBookId)
+      if (!Number.isInteger(bookId) || bookId <= 0) {
+        return res.status(400).json({
+          error: 'bookIds must be a non-empty array of positive integer book ids',
+        })
+      }
+      if (!seen.has(bookId)) {
+        seen.add(bookId)
+        bookIds.push(bookId)
+      }
+    }
+  } else {
+    const bookId = Number(body.bookId)
+    if (!Number.isInteger(bookId) || bookId <= 0) {
+      return res.status(400).json({ error: 'Valid shelfId and bookId are required' })
+    }
+    bookIds = [bookId]
   }
 
   const shelf = db.prepare('SELECT id FROM shelves WHERE id = ?').get(shelfId)
   if (!shelf) return res.status(404).json({ error: 'Shelf not found' })
-  const book = db.prepare('SELECT id FROM books WHERE id = ?').get(bookId)
-  if (!book) return res.status(404).json({ error: 'Book not found' })
 
-  const rawPosition = req.body?.position
+  const findBook = db.prepare('SELECT id FROM books WHERE id = ?')
+  const missingIds = bookIds.filter((bookId) => !findBook.get(bookId))
+  if (missingIds.length > 0) {
+    if (isBatch) {
+      return res.status(404).json({ error: 'Book not found', missingIds })
+    }
+    return res.status(404).json({ error: 'Book not found' })
+  }
+
+  const rawPosition = body.position
+  const deleteMembership = db.prepare('DELETE FROM shelf_books WHERE book_id = ?')
+  const insertMembership = db.prepare(
+    'INSERT INTO shelf_books (shelf_id, book_id, position) VALUES (?, ?, ?)',
+  )
+  const nextPositionQuery = db.prepare(
+    'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM shelf_books WHERE shelf_id = ?',
+  )
+
   const move = db.transaction(() => {
-    db.prepare('DELETE FROM shelf_books WHERE book_id = ?').run(bookId)
+    for (const bookId of bookIds) deleteMembership.run(bookId)
     let position
-    if (rawPosition !== undefined && rawPosition !== null && Number.isFinite(Number(rawPosition))) {
+    if (
+      !isBatch &&
+      rawPosition !== undefined &&
+      rawPosition !== null &&
+      Number.isFinite(Number(rawPosition))
+    ) {
       position = Math.max(0, Math.trunc(Number(rawPosition)))
     } else {
-      const next = db
-        .prepare(
-          'SELECT COALESCE(MAX(position), -1) + 1 AS next FROM shelf_books WHERE shelf_id = ?',
-        )
-        .get(shelfId)
-      position = next.next
+      position = nextPositionQuery.get(shelfId).next
     }
-    db.prepare(
-      'INSERT INTO shelf_books (shelf_id, book_id, position) VALUES (?, ?, ?)',
-    ).run(shelfId, bookId, position)
-    return position
+    const moves = []
+    for (const bookId of bookIds) {
+      insertMembership.run(shelfId, bookId, position)
+      moves.push({ bookId, position })
+      position += 1
+    }
+    return moves
   })
 
-  const position = move()
-  return res.json({ success: true, shelfId, bookId, position })
+  const moves = move()
+  if (!isBatch) {
+    return res.json({
+      success: true,
+      shelfId,
+      bookId: bookIds[0],
+      position: moves[0].position,
+    })
+  }
+  return res.json({
+    success: true,
+    shelfId,
+    bookIds,
+    movedCount: bookIds.length,
+    moves,
+  })
 })
 
 export default router

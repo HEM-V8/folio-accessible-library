@@ -1,3 +1,4 @@
+import AppIcon from '../components/AppIcon'
 import BookCard from '../components/BookCard'
 import { useLibrary } from '../context/LibraryContext'
 
@@ -36,7 +37,7 @@ export default function LibraryDashboard() {
               <BookCard
                 key={book.id}
                 book={book}
-                priority={index < 4}
+                priority={index === 0}
                 onDetails={openDetailsDrawer}
                 onMove={openMoveModal}
               />
@@ -46,13 +47,7 @@ export default function LibraryDashboard() {
 
         {isEmptySearch ? (
           <div className="hc-card arch-card bg-surface-card rounded-md p-gutter-xl text-center max-w-xl mx-auto mt-gutter-xl flex flex-col items-center gap-gutter-md">
-            <span
-              className="material-symbols-outlined arch-ink-muted hc-text-muted"
-              style={{ fontSize: '48px' }}
-              aria-hidden="true"
-            >
-              search_off
-            </span>
+            <AppIcon name="search_off" size={48} className="arch-ink-muted hc-text-muted" />
             <h3 className="font-title text-title-lg arch-ink hc-text-muted">
               لم يتم العثور على كتب مطابقة
             </h3>
@@ -76,13 +71,7 @@ export default function LibraryDashboard() {
 
         {books.length === 0 ? (
           <div className="hc-card arch-card bg-surface-card rounded-md p-gutter-xl text-center max-w-xl mx-auto mt-gutter-xl flex flex-col items-center gap-gutter-md">
-            <span
-              className="material-symbols-outlined arch-ink-muted hc-text-muted"
-              style={{ fontSize: '48px' }}
-              aria-hidden="true"
-            >
-              library_books
-            </span>
+            <AppIcon name="library_books" size={48} className="arch-ink-muted hc-text-muted" />
             <h3 className="font-title text-title-lg arch-ink hc-text-muted">
               مكتبتك فارغة حاليًا
             </h3>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AppIcon from './AppIcon'
 import { useAccessibility } from '../context/AccessibilityContext'
 import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
@@ -100,9 +101,7 @@ export default function AccessibilityPopover({
         onClick={() => setOpen((prev) => !prev)}
         className="arch-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
-        <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-          tune
-        </span>
+        <AppIcon name="tune" size={22} />
       </button>
 
       {open ? (
@@ -160,13 +159,7 @@ export default function AccessibilityPopover({
             }}
             label={
               <>
-                <span
-                  className="material-symbols-outlined text-on-surface"
-                  style={{ fontSize: '20px' }}
-                  aria-hidden="true"
-                >
-                  contrast
-                </span>
+                <AppIcon name="contrast" size={20} className="text-on-surface" />
                 <span className="flex flex-col items-start gap-0.5 text-on-surface">
                   <span>تباين ليلي مريح / Comfort High Contrast</span>
                   <span className="font-body text-label-md text-on-surface-muted">
@@ -190,13 +183,7 @@ export default function AccessibilityPopover({
             }}
             label={
               <>
-                <span
-                  className="material-symbols-outlined text-on-surface"
-                  style={{ fontSize: '20px' }}
-                  aria-hidden="true"
-                >
-                  font_download
-                </span>
+                <AppIcon name="font_download" size={20} className="text-on-surface" />
                 <span className="text-on-surface">خط ميسر لعسر القراءة</span>
               </>
             }
@@ -212,22 +199,10 @@ export default function AccessibilityPopover({
               className="w-full min-h-[48px] px-3 rounded-sm hover:bg-surface-container/70 flex items-center justify-between font-label text-label-md text-on-surface lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
             >
               <span className="flex items-center gap-2.5">
-                <span
-                  className="material-symbols-outlined"
-                  style={{ fontSize: '20px' }}
-                  aria-hidden="true"
-                >
-                  folder_managed
-                </span>
+                <AppIcon name="folder_managed" size={20} />
                 <span>إدارة المجلدات المراقبة</span>
               </span>
-              <span
-                className="material-symbols-outlined"
-                style={{ fontSize: '18px' }}
-                aria-hidden="true"
-              >
-                arrow_back
-              </span>
+              <AppIcon name="arrow_back" size={18} />
             </Link>
           </div>
         </aside>

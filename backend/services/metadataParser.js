@@ -2,6 +2,11 @@ import crypto from 'node:crypto'
 import fsp from 'node:fs/promises'
 import path from 'node:path'
 import { createFormatPipeline } from '../utils/hof/createFormatPipeline.js'
+import {
+  MIME_TO_EXT,
+  prepareCoverBuffer,
+  sniffImageExt,
+} from './coverOptimizer.js'
 
 let epubModulePromise = null
 let pdfParseModulePromise = null
@@ -53,15 +58,6 @@ const GENERIC_AUTHORS = new Set([
   'مؤلف غير معروف',
   'مجهول',
 ])
-
-const MIME_TO_EXT = {
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/png': 'png',
-  'image/gif': 'gif',
-  'image/webp': 'webp',
-  'image/svg+xml': 'svg',
-}
 
 const COVER_PALETTES = {
   ar: { accent: '#0F5C5C', tint: '#E4F1EF' },
@@ -178,10 +174,14 @@ export function detectLanguage(rawLanguage, ...texts) {
   return raw || 'en'
 }
 
+const UPLOAD_FILENAME_PREFIX_RE =
+  /^\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i
+
 function filenameMetadata(filePath) {
   const base = path.basename(filePath, path.extname(filePath))
   const cleaned = cleanText(
     base
+      .replace(UPLOAD_FILENAME_PREFIX_RE, '')
       .replace(/\[[^\]]*\]/g, ' ')
       .replace(/\([^)]*(?:z-lib|libgen|anna|download|epub|pdf|mobi)[^)]*\)/gi, ' ')
       .replace(/\s*[([{]\s*(?:19|20)\d{2}\s*[)\]}]/g, ' ')
@@ -277,39 +277,17 @@ async function createPlaceholderCover({ fileHash, coversDir, title, author, lang
   return `/covers/${fileName}`
 }
 
-function sniffImageExt(buffer) {
-  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8) return 'jpg'
-  if (
-    buffer.length >= 8 &&
-    buffer[0] === 0x89 &&
-    buffer[1] === 0x50 &&
-    buffer[2] === 0x4e &&
-    buffer[3] === 0x47
-  ) {
-    return 'png'
-  }
-  if (buffer.length >= 3 && buffer[0] === 0x47 && buffer[1] === 0x49 && buffer[2] === 0x46) {
-    return 'gif'
-  }
-  if (
-    buffer.length >= 12 &&
-    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-  ) {
-    return 'webp'
-  }
-  return null
-}
-
 async function saveCoverBuffer({ coversDir, fileHash, buffer, mimeType }) {
   if (!buffer || !buffer.length) return null
-  const normalizedMime = String(mimeType || '')
-    .toLowerCase()
-    .split(';')[0]
-    .trim()
-  const ext = sniffImageExt(buffer) || MIME_TO_EXT[normalizedMime] || 'jpg'
-  const fileName = `${fileHash}.${ext}`
-  await fsp.writeFile(path.join(coversDir, fileName), buffer)
+  const prepared = await prepareCoverBuffer({ buffer, mimeType })
+  if (!prepared) return null
+  const fileName = `${fileHash}.${prepared.ext}`
+  const targetPath = path.join(coversDir, fileName)
+  try {
+    await fsp.writeFile(targetPath, prepared.buffer, { flag: 'wx' })
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error
+  }
   return `/covers/${fileName}`
 }
 

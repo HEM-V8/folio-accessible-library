@@ -19,7 +19,9 @@ checkpoint(`Database module imported (${DB_PATH})`)
 checkpoint('Importing server module (express, chokidar, routes, metadata parser)')
 const { startServer, stopServer } = await import('../server.js')
 const { detectLanguage, extractMetadata } = await import('../services/metadataParser.js')
+const { prepareCoverBuffer } = await import('../services/coverOptimizer.js')
 const { backfillPdfLanguages } = await import('../services/languageBackfill.js')
+const { default: sharp } = await import('sharp')
 checkpoint('Server module imported')
 
 function encodePdfUtf16Hex(text) {
@@ -294,13 +296,14 @@ try {
   checkpoint('Verifying hash-bound covers and Arabic EPUB detection')
   assert.match(
     arabicMetadata.coverPath ?? '',
-    /^\/covers\/smoke-arabic-pdf\.(svg|png|jpg|webp)$/,
-    'PDF cover path must be bound to the file hash',
+    /^\/covers\/smoke-arabic-pdf\.webp$/,
+    'PDF raster cover must be optimized to a hash-bound WebP file',
   )
-  assert.ok(
-    fs.existsSync(path.join(COVERS_DIR, path.basename(arabicMetadata.coverPath))),
-    'Generated PDF cover must exist on disk',
+  const arabicCoverBytes = fs.readFileSync(
+    path.join(COVERS_DIR, path.basename(arabicMetadata.coverPath)),
   )
+  assert.equal(arabicCoverBytes.subarray(0, 4).toString('ascii'), 'RIFF')
+  assert.equal(arabicCoverBytes.subarray(8, 12).toString('ascii'), 'WEBP')
   const secondPdfHash = 'smoke-arabic-pdf-second'
   const secondPdfMetadata = await extractMetadata(arabicPdfPath, {
     fileHash: secondPdfHash,
@@ -308,7 +311,7 @@ try {
   })
   assert.match(
     secondPdfMetadata.coverPath ?? '',
-    /^\/covers\/smoke-arabic-pdf-second\.(svg|png|jpg|webp)$/,
+    /^\/covers\/smoke-arabic-pdf-second\.webp$/,
     'Identical content must still bind covers to the supplied unique hash',
   )
   assert.notEqual(
@@ -316,6 +319,80 @@ try {
     arabicMetadata.coverPath,
     'Different hashes must not overwrite the same cover file',
   )
+
+  checkpoint('Verifying cover optimization rules and non-destructive saves')
+  const existingCoverPath = path.join(COVERS_DIR, 'smoke-existing-cover.png')
+  const existingCoverBytes = Buffer.from('existing-cover-bytes-must-remain')
+  fs.writeFileSync(existingCoverPath, existingCoverBytes)
+  const existingCoverMetadata = await extractMetadata(arabicPdfPath, {
+    fileHash: 'smoke-existing-cover',
+    coversDir: COVERS_DIR,
+  })
+  assert.equal(
+    existingCoverMetadata.coverPath,
+    '/covers/smoke-existing-cover.webp',
+    'New raster cover must use the WebP hash-bound filename',
+  )
+  assert.ok(
+    fs.readFileSync(existingCoverPath).equals(existingCoverBytes),
+    'Existing PNG covers must remain byte-for-byte unchanged',
+  )
+  const rotatedSource = await sharp({
+    create: {
+      width: 800,
+      height: 600,
+      channels: 3,
+      background: { r: 15, g: 92, b: 122 },
+    },
+  })
+    .jpeg()
+    .withMetadata({ orientation: 6 })
+    .toBuffer()
+  const rotatedCover = await prepareCoverBuffer({
+    buffer: rotatedSource,
+    mimeType: 'image/jpeg',
+  })
+  assert.equal(rotatedCover.ext, 'webp', 'Raster covers must convert to WebP')
+  const rotatedMeta = await sharp(rotatedCover.buffer).metadata()
+  assert.equal(rotatedMeta.format, 'webp', 'Optimized cover bytes must be WebP')
+  assert.equal(rotatedMeta.width, 400, 'Raster covers must be resized to max width 400px')
+  assert.equal(rotatedMeta.height, 533, 'Auto-rotation must be applied before resizing')
+  const smallSource = await sharp({
+    create: {
+      width: 200,
+      height: 120,
+      channels: 3,
+      background: { r: 15, g: 92, b: 122 },
+    },
+  })
+    .png()
+    .toBuffer()
+  const smallCover = await prepareCoverBuffer({
+    buffer: smallSource,
+    mimeType: 'image/png',
+  })
+  const smallMeta = await sharp(smallCover.buffer).metadata()
+  assert.equal(smallMeta.width, 200, 'Cover resize must not enlarge narrow images')
+  assert.equal(smallMeta.height, 120, 'Cover resize must preserve aspect ratio')
+  const brokenRaster = Buffer.from('not-a-valid-raster-cover')
+  const fallbackCover = await prepareCoverBuffer({
+    buffer: brokenRaster,
+    mimeType: 'image/png',
+  })
+  assert.equal(fallbackCover.ext, 'png', 'Conversion errors must fall back to the original format')
+  assert.ok(
+    fallbackCover.buffer.equals(brokenRaster),
+    'Conversion errors must fall back to the original bytes',
+  )
+  const svgSource = Buffer.from(
+    '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600"></svg>',
+  )
+  const preservedSvg = await prepareCoverBuffer({
+    buffer: svgSource,
+    mimeType: 'image/svg+xml',
+  })
+  assert.equal(preservedSvg.ext, 'svg', 'SVG covers must remain SVG')
+  assert.ok(preservedSvg.buffer.equals(svgSource), 'SVG cover bytes must remain unchanged')
 
   const arabicEpubPath = path.join(tempRoot, 'arabic-metadata-test.epub')
   fs.writeFileSync(arabicEpubPath, buildArabicEpub())
@@ -625,6 +702,291 @@ try {
     invalidUploadResponse.status,
     400,
     'Unsupported upload extensions must return HTTP 400',
+  )
+
+  checkpoint('Verifying single book removal without deleting the source file')
+  const singleDeleteResponse = await fetch(`${url}/api/books/${testBookId}`, {
+    method: 'DELETE',
+  })
+  assert.equal(singleDeleteResponse.status, 200, 'DELETE /api/books/:id must return HTTP 200')
+  const singleDeleteBody = await singleDeleteResponse.json()
+  assert.equal(singleDeleteBody.success, true, 'Single delete must report success')
+  assert.deepEqual(singleDeleteBody.removedIds, [testBookId], 'Single delete must report the removed id')
+  assert.equal(singleDeleteBody.removedCount, 1, 'Single delete must report the removed count')
+  assert.equal(singleDeleteBody.filesDeleted, false, 'Single delete must not delete files on disk')
+  assert.ok(fs.existsSync(fakePdfPath), 'Single delete must leave the source file on disk')
+
+  const deletedBookResponse = await fetch(`${url}/api/books/${testBookId}`)
+  assert.equal(deletedBookResponse.status, 404, 'Deleted book must no longer be retrievable')
+  assert.equal(
+    db.prepare('SELECT COUNT(*) AS count FROM books WHERE id = ?').get(testBookId).count,
+    0,
+    'Deleted book row must be removed from SQLite',
+  )
+  assert.equal(
+    db
+      .prepare('SELECT COUNT(*) AS count FROM book_authors WHERE book_id = ?')
+      .get(testBookId).count,
+    0,
+    'Deleting a book must cascade-delete book_authors links',
+  )
+  assert.equal(
+    db.prepare('SELECT rowid FROM books_fts WHERE rowid = ?').get(testBookId),
+    undefined,
+    'Deleting a book must remove its FTS5 row',
+  )
+  const deletedSearchResponse = await fetch(
+    `${url}/api/books?q=${encodeURIComponent('محدث')}`,
+  )
+  const deletedSearchBody = await deletedSearchResponse.json()
+  assert.ok(
+    !deletedSearchBody.books.some((book) => book.id === testBookId),
+    'Deleted book must not appear in FTS search results',
+  )
+  const duplicateDeleteResponse = await fetch(`${url}/api/books/${testBookId}`, {
+    method: 'DELETE',
+  })
+  assert.equal(duplicateDeleteResponse.status, 404, 'Deleting a missing book must return HTTP 404')
+  const invalidDeleteResponse = await fetch(`${url}/api/books/not-an-id`, {
+    method: 'DELETE',
+  })
+  assert.equal(invalidDeleteResponse.status, 400, 'DELETE with an invalid id must return HTTP 400')
+
+  checkpoint('Verifying single and batch shelf moves')
+  const moveAPath = path.join(tempRoot, 'shelf-move-a.pdf')
+  const moveBPath = path.join(tempRoot, 'shelf-move-b.pdf')
+  const moveCPath = path.join(tempRoot, 'shelf-move-c.pdf')
+  for (const filePath of [moveAPath, moveBPath, moveCPath]) {
+    fs.writeFileSync(filePath, fakePdfContent)
+  }
+  const moveAId = Number(
+    insertBook.run(
+      'Shelf Move A',
+      'smoke-shelf-move-a',
+      moveAPath,
+      'PDF',
+      'en',
+      fakePdfContent.length,
+    ).lastInsertRowid,
+  )
+  const moveBId = Number(
+    insertBook.run(
+      'Shelf Move B',
+      'smoke-shelf-move-b',
+      moveBPath,
+      'PDF',
+      'en',
+      fakePdfContent.length,
+    ).lastInsertRowid,
+  )
+  const moveCId = Number(
+    insertBook.run(
+      'Shelf Move C',
+      'smoke-shelf-move-c',
+      moveCPath,
+      'PDF',
+      'en',
+      fakePdfContent.length,
+    ).lastInsertRowid,
+  )
+  db.prepare('INSERT OR IGNORE INTO authors (name) VALUES (?)').run('Shelf Smoke Author')
+  const shelfAuthor = db
+    .prepare('SELECT id FROM authors WHERE name = ?')
+    .get('Shelf Smoke Author')
+  db.prepare(
+    'INSERT OR IGNORE INTO book_authors (book_id, author_id) VALUES (?, ?)',
+  ).run(moveBId, shelfAuthor.id)
+
+  const singleMoveResponse = await fetch(`${url}/api/shelves/1/move`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bookId: moveAId, position: 4 }),
+  })
+  assert.equal(singleMoveResponse.status, 200, 'Single shelf move must return HTTP 200')
+  const singleMoveBody = await singleMoveResponse.json()
+  assert.deepEqual(
+    singleMoveBody,
+    { success: true, shelfId: 1, bookId: moveAId, position: 4 },
+    'Single shelf move response must remain backward compatible',
+  )
+
+  const batchMoveResponse = await fetch(`${url}/api/shelves/2/move`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bookIds: [moveAId, moveBId, moveCId, moveBId] }),
+  })
+  assert.equal(batchMoveResponse.status, 200, 'Batch shelf move must return HTTP 200')
+  const batchMoveBody = await batchMoveResponse.json()
+  assert.equal(batchMoveBody.success, true, 'Batch shelf move must report success')
+  assert.equal(batchMoveBody.shelfId, 2, 'Batch shelf move must report the target shelf')
+  assert.deepEqual(
+    batchMoveBody.bookIds,
+    [moveAId, moveBId, moveCId],
+    'Batch shelf move must deduplicate book ids',
+  )
+  assert.equal(batchMoveBody.movedCount, 3, 'Batch shelf move must report moved count')
+  assert.deepEqual(
+    batchMoveBody.moves,
+    [
+      { bookId: moveAId, position: 0 },
+      { bookId: moveBId, position: 1 },
+      { bookId: moveCId, position: 2 },
+    ],
+    'Batch shelf move must append positions sequentially',
+  )
+  const batchShelfRows = db
+    .prepare('SELECT book_id, position FROM shelf_books WHERE shelf_id = 2 ORDER BY position ASC')
+    .all()
+    .map((row) => ({ bookId: row.book_id, position: row.position }))
+  assert.deepEqual(
+    batchShelfRows,
+    batchMoveBody.moves,
+    'Batch shelf move must persist shelf_books rows',
+  )
+  assert.equal(
+    db
+      .prepare('SELECT COUNT(*) AS count FROM shelf_books WHERE book_id = ? AND shelf_id = 1')
+      .get(moveAId).count,
+    0,
+    'Batch shelf move must remove previous shelf memberships',
+  )
+  const movedBookResponse = await fetch(`${url}/api/books/${moveBId}`)
+  const movedBookBody = await movedBookResponse.json()
+  assert.equal(movedBookBody.shelfId, 2, 'Moved books must report the target shelf')
+
+  const missingShelfBookMove = await fetch(`${url}/api/shelves/2/move`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bookIds: [moveAId, 999999] }),
+  })
+  assert.equal(
+    missingShelfBookMove.status,
+    404,
+    'Batch shelf move with a missing book must return HTTP 404',
+  )
+  const missingShelfBookMoveBody = await missingShelfBookMove.json()
+  assert.deepEqual(
+    missingShelfBookMoveBody.missingIds,
+    [999999],
+    'Batch shelf move must report missing book ids',
+  )
+  const batchShelfRowsAfterFailure = db
+    .prepare('SELECT book_id FROM shelf_books WHERE shelf_id = 2 ORDER BY position ASC')
+    .all()
+    .map((row) => row.book_id)
+  assert.deepEqual(
+    batchShelfRowsAfterFailure,
+    [moveAId, moveBId, moveCId],
+    'Failed batch shelf move must not partially modify shelf memberships',
+  )
+  const invalidBatchMove = await fetch(`${url}/api/shelves/2/move`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ bookIds: [] }),
+  })
+  assert.equal(invalidBatchMove.status, 400, 'Empty bookIds must return HTTP 400')
+
+  checkpoint('Verifying batch book removal without deleting source files')
+  const batchDeleteResponse = await fetch(`${url}/api/books/batch-delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: [moveBId, moveCId, moveBId, 999999] }),
+  })
+  assert.equal(
+    batchDeleteResponse.status,
+    200,
+    'POST /api/books/batch-delete must return HTTP 200',
+  )
+  const batchDeleteBody = await batchDeleteResponse.json()
+  assert.equal(batchDeleteBody.success, true, 'Batch delete must report success')
+  assert.deepEqual(
+    batchDeleteBody.removedIds,
+    [moveBId, moveCId],
+    'Batch delete must report removed ids once',
+  )
+  assert.equal(batchDeleteBody.removedCount, 2, 'Batch delete must report removed count')
+  assert.deepEqual(
+    batchDeleteBody.missingIds,
+    [999999],
+    'Batch delete must report missing ids',
+  )
+  assert.equal(batchDeleteBody.filesDeleted, false, 'Batch delete must not delete files on disk')
+  assert.ok(fs.existsSync(moveAPath), 'Batch delete must leave unrelated files on disk')
+  assert.ok(fs.existsSync(moveBPath), 'Batch delete must leave removed books on disk')
+  assert.ok(fs.existsSync(moveCPath), 'Batch delete must leave removed books on disk')
+
+  for (const deletedId of [moveBId, moveCId]) {
+    assert.equal(
+      db.prepare('SELECT COUNT(*) AS count FROM books WHERE id = ?').get(deletedId).count,
+      0,
+      'Batch-deleted book rows must be removed from SQLite',
+    )
+    assert.equal(
+      db
+        .prepare('SELECT COUNT(*) AS count FROM book_authors WHERE book_id = ?')
+        .get(deletedId).count,
+      0,
+      'Batch delete must cascade-delete book_authors links',
+    )
+    assert.equal(
+      db.prepare('SELECT rowid FROM books_fts WHERE rowid = ?').get(deletedId),
+      undefined,
+      'Batch delete must remove FTS5 rows',
+    )
+    assert.equal(
+      db
+        .prepare('SELECT COUNT(*) AS count FROM shelf_books WHERE book_id = ?')
+        .get(deletedId).count,
+      0,
+      'Batch delete must cascade-delete shelf_books links',
+    )
+  }
+  assert.equal(
+    db
+      .prepare('SELECT COUNT(*) AS count FROM shelf_books WHERE book_id = ? AND shelf_id = 2')
+      .get(moveAId).count,
+    1,
+    'Batch delete must leave unrelated shelf memberships intact',
+  )
+
+  const invalidBatchDeletes = [
+    { body: {}, label: 'missing ids' },
+    { body: { ids: [] }, label: 'empty ids' },
+    { body: { ids: [moveAId, 'bad'] }, label: 'non-integer id' },
+  ]
+  for (const testCase of invalidBatchDeletes) {
+    const response = await fetch(`${url}/api/books/batch-delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(testCase.body),
+    })
+    assert.equal(
+      response.status,
+      400,
+      `Batch delete with ${testCase.label} must return HTTP 400`,
+    )
+  }
+  assert.equal(
+    db.prepare('SELECT COUNT(*) AS count FROM books WHERE id = ?').get(moveAId).count,
+    1,
+    'Invalid batch delete must not remove any existing books',
+  )
+  const missingBatchDelete = await fetch(`${url}/api/books/batch-delete`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: [999998] }),
+  })
+  assert.equal(
+    missingBatchDelete.status,
+    200,
+    'Batch delete with only missing ids must still return HTTP 200',
+  )
+  const missingBatchDeleteBody = await missingBatchDelete.json()
+  assert.equal(missingBatchDeleteBody.removedCount, 0, 'Missing-only batch delete removes nothing')
+  assert.deepEqual(
+    missingBatchDeleteBody.missingIds,
+    [999998],
+    'Missing-only batch delete reports missing ids',
   )
 
   checkpoint('Requesting unknown API route')

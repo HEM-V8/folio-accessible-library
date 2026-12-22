@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AppIcon from '../components/AppIcon'
 import { useAccessibility } from '../context/AccessibilityContext'
 import { scanFolders } from '../services/api'
 
@@ -166,9 +167,7 @@ export default function Settings() {
               to="/"
               className="set-pill-btn inline-flex items-center justify-center gap-gutter-sm min-h-[48px] px-4 rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                arrow_forward
-              </span>
+              <AppIcon name="arrow_forward" size={20} />
               العودة إلى المكتبة
             </Link>
             <span className="font-title text-title-md set-ink hidden sm:inline">
@@ -198,9 +197,7 @@ export default function Settings() {
             aria-live="polite"
             className="set-soft rounded-md px-gutter-lg py-gutter-md flex items-center gap-gutter-sm set-ink"
           >
-            <span className="material-symbols-outlined set-accent-icon" style={{ fontSize: '22px' }} aria-hidden="true">
-              check_circle
-            </span>
+            <AppIcon name="check_circle" size={22} className="set-accent-icon" />
             <p className="font-body text-body-md">{statusMessage}</p>
           </div>
         ) : null}
@@ -210,9 +207,7 @@ export default function Settings() {
           className="set-card rounded-xl p-gutter-xl flex flex-col gap-gutter-lg"
         >
           <header className="flex items-center gap-gutter-sm pb-gutter-md border-b set-divider">
-            <span className="material-symbols-outlined set-accent-icon" style={{ fontSize: '26px' }} aria-hidden="true">
-              visibility
-            </span>
+            <AppIcon name="visibility" size={26} className="set-accent-icon" />
             <h2 id="heading-visual-comfort" className="font-headline text-headline-lg set-ink">
               1. الراحة البصرية
             </h2>
@@ -326,9 +321,7 @@ export default function Settings() {
           className="set-card rounded-xl p-gutter-xl flex flex-col gap-gutter-lg"
         >
           <header className="flex items-center gap-gutter-sm pb-gutter-md border-b set-divider">
-            <span className="material-symbols-outlined set-accent-icon" style={{ fontSize: '26px' }} aria-hidden="true">
-              touch_app
-            </span>
+            <AppIcon name="touch_app" size={26} className="set-accent-icon" />
             <h2 id="heading-interaction" className="font-headline text-headline-lg set-ink">
               2. التفاعل والتحكم
             </h2>
@@ -380,9 +373,7 @@ export default function Settings() {
           className="set-card rounded-xl p-gutter-xl flex flex-col gap-gutter-lg"
         >
           <header className="flex items-center gap-gutter-sm pb-gutter-md border-b set-divider">
-            <span className="material-symbols-outlined set-accent-icon" style={{ fontSize: '26px' }} aria-hidden="true">
-              folder_managed
-            </span>
+            <AppIcon name="folder_managed" size={26} className="set-accent-icon" />
             <h2 id="heading-storage" className="font-headline text-headline-lg set-ink">
               3. المجلدات المراقبة
             </h2>
@@ -400,9 +391,7 @@ export default function Settings() {
                   className="set-soft flex flex-wrap items-center justify-between gap-gutter-md px-gutter-md py-3 rounded-md"
                 >
                   <div className="flex items-center gap-gutter-sm min-w-0">
-                    <span className="material-symbols-outlined set-accent-icon" style={{ fontSize: '22px' }} aria-hidden="true">
-                      folder
-                    </span>
+                    <AppIcon name="folder" size={22} className="set-accent-icon" />
                     <span dir="ltr" className="font-mono text-mono-badge set-ink break-all">
                       {folder}
                     </span>
@@ -453,9 +442,7 @@ export default function Settings() {
                 aria-busy={isBrowsing}
                 className="set-accent-btn inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-md font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:opacity-60 disabled:cursor-wait"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                  {isBrowsing ? 'hourglass_top' : 'create_new_folder'}
-                </span>
+                <AppIcon name={isBrowsing ? 'hourglass_top' : 'create_new_folder'} size={20} />
                 {isBrowsing ? 'جارٍ فتح منتقي المجلدات...' : '+ إضافة مجلد للمراقبة'}
               </button>
             </div>

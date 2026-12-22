@@ -15,8 +15,6 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
-const COVER_BASE = 'https://lh3.googleusercontent.com/aida/'
-
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 function resolveCoverUrl(cover) {
@@ -102,7 +100,7 @@ export const MOCK_BOOKS = [
     author: 'أورسولا ك. لي غوين',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrC38nGpmM-hpgBnDWATxq6YE6iwNdrtudosu7AhypCMrJgRPsX98LSbv9BF1Kp0ymtgEUq_Ikl9qfNjAMOAsIfchldjI9_ppauZiHStEAOaX8jegT8gUgy1swBLGa9-a7XPUbe7p5M5HFgbG9OCPXEH3BETAEU--zW8rKEhPz8M-pXDEc2_a1w3KbgkFOjfiIZnav68m1CnWsiwsgyn8buKLlZjds43-6nlssK7dLf0KisM7LhlTGbZsXU`,
+    cover: '/mock-covers/left-hand.svg',
     year: 1969,
     fileSize: '2.4 MB',
     isbn: '978-0-441-47812-5',
@@ -120,7 +118,7 @@ export const MOCK_BOOKS = [
     author: 'Robin Wall Kimmerer',
     language: 'en',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrAREqQH5B-nDIJY26Qew6Uui0t-g-qiOOtK2caI-TI21RaGJt87C--dT6sNVYTR6VSHTS8IyT6Rk6YNZejsi7q2yYbS-BOw8jqlpslr60PjzpkvGvteKoi6xSxuXnVw9OIwPOCgJ6iCHOev_kp4ChwQGy2AVhDYmhVZJZHis_3fvpgfKwoRTLhdL1RGrjDmgq1F8NMbbBGNplumYYCX2jeR1MrpPxMMZghzoW-hTjDnvI2rkIaL2StG_EKD54E5S4egJWIw`,
+    cover: '/mock-covers/braiding-sweetgrass.svg',
     year: 2013,
     fileSize: '3.1 MB',
     isbn: '978-1-57131-356-0',
@@ -138,7 +136,7 @@ export const MOCK_BOOKS = [
     author: 'Don Norman',
     language: 'en',
     format: 'PDF',
-    cover: `${COVER_BASE}ALJJyrD82RXevIHeLHK2m2TB6dI7z6H259zi6bQWDNIEh_dDVmR_ps4MJmA2vjERLeBcQNF6AF2oppjodiZG94-hdlR-7RkMpmoCaCJmcIoykQJ8aBc-2qskZ22z7vEoX1IIUp9HUJs7s4RBQNcam_mehatXIRe4WP9dbo9kspRCUAdAAhx_ufGvs-vKQURz22_jK529ar2E-Vezjgqw3OF1TCGl3Inb9QyTY4WEmVV9kLAAUZYdmdXnUrlMjliMcJHbiDM`,
+    cover: '/mock-covers/design-everyday.svg',
     year: 1988,
     fileSize: '5.8 MB',
     isbn: '978-0-465-05065-9',
@@ -156,7 +154,7 @@ export const MOCK_BOOKS = [
     author: 'Cal Newport',
     language: 'en',
     format: 'PDF',
-    cover: `${COVER_BASE}ALJJyrBk-Ts-GP4idbWcIQ42tjQGN5Ge0v2y90gry7nVSY4_q0b6CSSdvYdlOXVUa6NJ0xMNU4wTmoHzsW7gIB769Tg75WTgm1T9QPGJD9byW-uNEU4BRBC3yzxz1IGlGCv5Ws_Dp2al0mnShoiVoTRMWS_0dPirxhmMfN9HpByp5QUfRRsn2-617qBsoiAerRJ9J_104bCTjTRRFqiH5EZUyar6I9_5achZELvfavjDwgDx6VmnYsIaAc9DCw`,
+    cover: '/mock-covers/deep-work.svg',
     year: 2016,
     fileSize: '2.2 MB',
     isbn: '978-1-4555-8669-1',
@@ -174,7 +172,7 @@ export const MOCK_BOOKS = [
     author: 'Ursula K. Le Guin',
     language: 'fr',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrABMEexnTcoLYgp06h9yqVeKD7GICxCLH8R0YD-ODtNnM8kvW_iZyui-OUVZvAg9_FlAKGOxccFgXvp8YUOiZ0FKeBix10Gfl_sxAkIdg4Z6kVPC-tht0695Bv14kWPIOGtCyeamN5eD8-RwUuEY3Nh4TzNBRY2nF9iU8SlVfSjT38LQrcpZKKbra9qA0Rjw47X1mwVOuRWO7y8Gri_quFaX39oFK8ojq5cpAPT5qCkNkqDSj2_BFcU_2M`,
+    cover: '/mock-covers/la-main-gauche.svg',
     year: 1969,
     fileSize: '2.6 MB',
     isbn: '978-2-253-07627-4',
@@ -192,7 +190,7 @@ export const MOCK_BOOKS = [
     author: 'راشيل كارسون',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrCV6CrYNIR3eS_c46Ft7KR0eW_7x3xX2UlZBc6HtH5GszMWeEYfK-KXs83ORcP0pbFifORpgxzVrQijW36joMJ7thkjbGne2eZAPslT00tQb2bKhIIS79oV99V0NhnPWl3Cgmtxyq5_M-uCfQjsd6H110I94_YvMSfdkxyPZcMXHlPGrcO81By4SgqSQ7llcLyjYwotnTSpcdSltyP3mISpzLYgzA0Md57B2wlxkzmwG4gFZ9ltIbKJm175wII`,
+    cover: '/mock-covers/silent-spring.svg',
     year: 1962,
     fileSize: '1.9 MB',
     isbn: '978-0-618-24906-0',
@@ -210,7 +208,7 @@ export const MOCK_BOOKS = [
     author: 'كارل ساغان',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrCGBtg9uNyqAm7_YOmNZEfgabxvngURL5onxXXtD_L1Z7hn82CLKOQS5HhAajvF0MUqU60tUTFROjzLv-eW0NljrtcHGcN7ByaExOhnJpiJKQmKbZgoqwFfBgAtS1BBMaQV-B_3oM64svdbgbUdmiPar_vg2Nny7xDtDgbOI9Wyjdu-ms1EsCnSBlSpJpbHKb89gLa-8OxD5H2gjZki8kHMhjVRwOge760NkG11R767vw_5UClxAA`,
+    cover: '/mock-covers/cosmos.svg',
     year: 1980,
     fileSize: '8.4 MB',
     isbn: '978-0-345-53943-4',
@@ -228,7 +226,7 @@ export const MOCK_BOOKS = [
     author: 'Robert Bringhurst',
     language: 'en',
     format: 'PDF',
-    cover: `${COVER_BASE}ALJJyrCjLIVbbXm82-peQsWLVmcqMIST7f2_Z8rDE9brwswP8Jh3Uilr43B-jAlxq8Aq8ovrgS0--YZiz3aWaSYJfCwRPgRsYixTJ47ybWryO_NKoRQa7s0-ciSXk3Pcu-hTwcR8faDvPp2v5QT96ZjPj1UzfR88R08q50G55so1RF6oEA-Be3MCgRyoV1iN4_a_ALAHItET3--e7fYybm-N_qM7PMExsZvajx-Jr747L5cte9glskief5MpJr-lhuHcyFcawSZb`,
+    cover: '/mock-covers/typography-elements.svg',
     year: 1992,
     fileSize: '4.6 MB',
     isbn: '978-0-88179-206-5',
@@ -246,7 +244,7 @@ export const MOCK_BOOKS = [
     author: 'ماركوس أوريليوس',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrAoBPjfCbgM2Mb_Zl9jnBP1k_s0fsCN7t9NCCKDkyAdctPsxfuSH8MEmWWpfDzaFhs_YholvVo4e81qGHgMhjswgpUNjAZngimGg_WRhbJ1bForBb9W-r-pnnpyO_40fYBVLciJ3hj8Xola-lwZm-fGyGjHpSM9Tb-t0pbjVS-IiXCKNFNxdAJGV7LjFGbbacmRAIGSa6lf-3VgkGkvzfH_5_ALifhteJhbbi00OgO4RPeildNcMoYEWmAx`,
+    cover: '/mock-covers/meditations-ar.svg',
     year: 180,
     fileSize: '1.2 MB',
     isbn: '978-9953-31-541-8',
@@ -264,7 +262,7 @@ export const MOCK_BOOKS = [
     author: 'Marc Aurèle',
     language: 'fr',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrAoBPjfCbgM2Mb_Zl9jnBP1k_s0fsCN7t9NCCKDkyAdctPsxfuSH8MEmWWpfDzaFhs_YholvVo4e81qGHgMhjswgpUNjAZngimGg_WRhbJ1bForBb9W-r-pnnpyO_40fYBVLciJ3hj8Xola-lwZm-fGyGjHpSM9Tb-t0pbjVS-IiXCKNFNxdAJGV7LjFGbbacmRAIGSa6lf-3VgkGkvzfH_5_ALifhteJhbbi00OgO4RPeildNcMoYEWmAx`,
+    cover: '/mock-covers/meditations-ar.svg',
     year: 180,
     fileSize: '1.1 MB',
     isbn: '978-2-08-070808-3',
@@ -282,7 +280,7 @@ export const MOCK_BOOKS = [
     author: 'رضوى عاشور',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrABMEexnTcoLYgp06h9yqVeKD7GICxCLH8R0YD-ODtNnM8kvW_iZyui-OUVZvAg9_FlAKGOxccFgXvp8YUOiZ0FKeBix10Gfl_sxAkIdg4Z6kVPC-tht0695Bv14kWPIOGtCyeamN5eD8-RwUuEY3Nh4TzNBRY2nF9iU8SlVfSjT38LQrcpZKKbra9qA0Rjw47X1mwVOuRWO7y8Gri_quFaX39oFK8ojq5cpAPT5qCkNkqDSj2_BFcU_2M`,
+    cover: '/mock-covers/la-main-gauche.svg',
     year: 1994,
     fileSize: '2.9 MB',
     isbn: '978-9953-89-307-7',
@@ -299,7 +297,7 @@ export const MOCK_BOOKS = [
     author: 'نجيب محفوظ',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrAoBPjfCbgM2Mb_Zl9jnBP1k_s0fsCN7t9NCCKDkyAdctPsxfuSH8MEmWWpfDzaFhs_YholvVo4e81qGHgMhjswgpUNjAZngimGg_WRhbJ1bForBb9W-r-pnnpyO_40fYBVLciJ3hj8Xola-lwZm-fGyGjHpSM9Tb-t0pbjVS-IiXCKNFNxdAJGV7LjFGbbacmRAIGSa6lf-3VgkGkvzfH_5_ALifhteJhbbi00OgO4RPeildNcMoYEWmAx`,
+    cover: '/mock-covers/meditations-ar.svg',
     year: 1959,
     fileSize: '2.1 MB',
     isbn: '978-977-09-1266-1',
@@ -316,7 +314,7 @@ export const MOCK_BOOKS = [
     author: 'رضوى عاشور',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrAREqQH5B-nDIJY26Qew6Uui0t-g-qiOOtK2caI-TI21RaGJt87C--dT6sNVYTR6VSHTS8IyT6Rk6YNZejsi7q2yYbS-BOw8jqlpslr60PjzpkvGvteKoi6xSxuXnVw9OIwPOCgJ6iCHOev_kp4ChwQGy2AVhDYmhVZJZHis_3fvpgfKwoRTLhdL1RGrjDmgq1F8NMbbBGNplumYYCX2jeR1MrpPxMMZghzoW-hTjDnvI2rkIaL2StG_EKD54E5S4egJWIw`,
+    cover: '/mock-covers/braiding-sweetgrass.svg',
     year: 2010,
     fileSize: '2.7 MB',
     isbn: '978-9953-89-114-1',
@@ -333,7 +331,7 @@ export const MOCK_BOOKS = [
     author: 'الطيب صالح',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrCGBtg9uNyqAm7_YOmNZEfgabxvngURL5onxXXtD_L1Z7hn82CLKOQS5HhAajvF0MUqU60tUTFROjzLv-eW0NljrtcHGcN7ByaExOhnJpiJKQmKbZgoqwFfBgAtS1BBMaQV-B_3oM64svdbgbUdmiPar_vg2Nny7xDtDgbOI9Wyjdu-ms1EsCnSBlSpJpbHKb89gLa-8OxD5H2gjZki8kHMhjVRwOge760NkG11R767vw_5UClxAA`,
+    cover: '/mock-covers/cosmos.svg',
     year: 1966,
     fileSize: '1.6 MB',
     isbn: '978-9953-29-100-2',
@@ -350,7 +348,7 @@ export const MOCK_BOOKS = [
     author: 'يوسف زيدان',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrCV6CrYNIR3eS_c46Ft7KR0eW_7x3xX2UlZBc6HtH5GszMWeEYfK-KXs83ORcP0pbFifORpgxzVrQijW36joMJ7thkjbGne2eZAPslT00tQb2bKhIIS79oV99V0NhnPWl3Cgmtxyq5_M-uCfQjsd6H110I94_YvMSfdkxyPZcMXHlPGrcO81By4SgqSQ7llcLyjYwotnTSpcdSltyP3mISpzLYgzA0Md57B2wlxkzmwG4gFZ9ltIbKJm175wII`,
+    cover: '/mock-covers/silent-spring.svg',
     year: 2008,
     fileSize: '2.3 MB',
     isbn: '978-9953-89-076-2',
@@ -367,7 +365,7 @@ export const MOCK_BOOKS = [
     author: 'سعود السنعوسي',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrBk-Ts-GP4idbWcIQ42tjQGN5Ge0v2y90gry7nVSY4_q0b6CSSdvYdlOXVUa6NJ0xMNU4wTmoHzsW7gIB769Tg75WTgm1T9QPGJD9byW-uNEU4BRBC3yzxz1IGlGCv5Ws_Dp2al0mnShoiVoTRMWS_0dPirxhmMfN9HpByp5QUfRRsn2-617qBsoiAerRJ9J_104bCTjTRRFqiH5EZUyar6I9_5achZELvfavjDwgDx6VmnYsIaAc9DCw`,
+    cover: '/mock-covers/deep-work.svg',
     year: 2012,
     fileSize: '2.8 MB',
     isbn: '978-9953-89-289-6',
@@ -384,7 +382,7 @@ export const MOCK_BOOKS = [
     author: 'إليف شافاق',
     language: 'ar',
     format: 'EPUB',
-    cover: `${COVER_BASE}ALJJyrD82RXevIHeLHK2m2TB6dI7z6H259zi6bQWDNIEh_dDVmR_ps4MJmA2vjERLeBcQNF6AF2oppjodiZG94-hdlR-7RkMpmoCaCJmcIoykQJ8aBc-2qskZ22z7vEoX1IIUp9HUJs7s4RBQNcam_mehatXIRe4WP9dbo9kspRCUAdAAhx_ufGvs-vKQURz22_jK529ar2E-Vezjgqw3OF1TCGl3Inb9QyTY4WEmVV9kLAAUZYdmdXnUrlMjliMcJHbiDM`,
+    cover: '/mock-covers/design-everyday.svg',
     year: 2009,
     fileSize: '3.4 MB',
     isbn: '978-9953-89-142-4',
@@ -656,6 +654,144 @@ export const moveBookToShelf = withAsyncPipeline(
     fallbackValue: (error, bookId, shelfId) => {
       console.warn('[api] moveBookToShelf failed:', error.message)
       return { success: false, bookId, shelfId, error: error.message, offline: true }
+    },
+  },
+)
+
+function normalizeIdList(ids) {
+  const list = Array.isArray(ids) ? ids : [ids]
+  const normalized = []
+  const seen = new Set()
+  for (const rawId of list) {
+    const id = Number(rawId)
+    if (!Number.isInteger(id) || id <= 0) return null
+    if (seen.has(id)) continue
+    seen.add(id)
+    normalized.push(id)
+  }
+  return normalized.length > 0 ? normalized : null
+}
+
+function normalizeRemovalResponse(data, requestedIds = []) {
+  const removedIds = Array.isArray(data?.removedIds) ? data.removedIds : requestedIds
+  const removedCount = Number(data?.removedCount)
+  return {
+    ...data,
+    success: data?.success !== false,
+    removedIds,
+    removedCount: Number.isFinite(removedCount) ? removedCount : removedIds.length,
+    missingIds: Array.isArray(data?.missingIds) ? data.missingIds : [],
+    filesDeleted: false,
+  }
+}
+
+export const moveBooksToShelf = withAsyncPipeline(
+  async (bookIds, shelfId) => {
+    const ids = normalizeIdList(bookIds)
+    if (!ids) {
+      return {
+        success: false,
+        shelfId,
+        bookIds: [],
+        movedCount: 0,
+        moves: [],
+        error: 'No valid book ids provided',
+      }
+    }
+    const { data } = await api.put(
+      `/shelves/${encodeURIComponent(shelfId)}/move`,
+      { bookIds: ids },
+    )
+    const moves = Array.isArray(data?.moves) ? data.moves : []
+    const movedBookIds = Array.isArray(data?.bookIds) ? data.bookIds : ids
+    const movedCount = Number(data?.movedCount)
+    return {
+      ...data,
+      success: data?.success !== false,
+      shelfId: data?.shelfId ?? shelfId,
+      bookIds: movedBookIds,
+      movedCount: Number.isFinite(movedCount) ? movedCount : movedBookIds.length,
+      moves,
+    }
+  },
+  {
+    fallbackValue: (error, bookIds, shelfId) => {
+      console.warn('[api] moveBooksToShelf failed:', error.message)
+      return {
+        success: false,
+        shelfId,
+        bookIds: Array.isArray(bookIds) ? bookIds : [bookIds],
+        movedCount: 0,
+        moves: [],
+        error: error.message,
+        offline: true,
+      }
+    },
+  },
+)
+
+export const removeBook = withAsyncPipeline(
+  async (bookId) => {
+    const ids = normalizeIdList(bookId)
+    if (!ids) {
+      return {
+        success: false,
+        removedIds: [],
+        removedCount: 0,
+        missingIds: [],
+        filesDeleted: false,
+        error: 'Invalid book id',
+      }
+    }
+    const { data } = await api.delete(`/books/${ids[0]}`)
+    return normalizeRemovalResponse(data, ids)
+  },
+  {
+    fallbackValue: (error, bookId) => {
+      console.warn('[api] removeBook failed:', error.message)
+      return {
+        success: false,
+        removedIds: [],
+        removedCount: 0,
+        missingIds: [],
+        filesDeleted: false,
+        bookId,
+        error: error.message,
+        offline: true,
+      }
+    },
+  },
+)
+
+export const removeBooks = withAsyncPipeline(
+  async (ids) => {
+    const normalized = normalizeIdList(ids)
+    if (!normalized) {
+      return {
+        success: false,
+        removedIds: [],
+        removedCount: 0,
+        missingIds: [],
+        filesDeleted: false,
+        error: 'No valid book ids provided',
+      }
+    }
+    const { data } = await api.post('/books/batch-delete', { ids: normalized })
+    return normalizeRemovalResponse(data, normalized)
+  },
+  {
+    fallbackValue: (error, ids) => {
+      console.warn('[api] removeBooks failed:', error.message)
+      return {
+        success: false,
+        removedIds: [],
+        removedCount: 0,
+        missingIds: [],
+        filesDeleted: false,
+        requestedIds: ids,
+        error: error.message,
+        offline: true,
+      }
     },
   },
 )

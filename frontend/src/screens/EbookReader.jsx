@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import AppIcon from '../components/AppIcon'
 import { useAccessibility } from '../context/AccessibilityContext'
 import { useLibrary } from '../context/LibraryContext'
 import ReaderSidebar from '../components/ReaderSidebar'
@@ -146,6 +147,9 @@ function sanitizeReaderHtml(rawHtml) {
       )
       .forEach((node) => node.remove())
     doc.querySelectorAll('*').forEach((element) => {
+      if (element.hasAttribute('style')) {
+        element.style.removeProperty('letter-spacing')
+      }
       for (const attr of Array.from(element.attributes)) {
         const name = attr.name.toLowerCase()
         if (name.startsWith('on') || name === 'srcdoc' || name === 'srcset') {
@@ -186,13 +190,11 @@ export default function EbookReader() {
     return (
       <main className="min-h-screen bg-surface text-on-surface font-body flex items-center justify-center p-page-margin">
         <section className="max-w-lg w-full bg-surface-card border-2 border-outline-strong rounded-md p-gutter-xl flex flex-col items-center gap-gutter-md text-center">
-          <span
-            className="material-symbols-outlined text-primary"
-            style={{ fontSize: '48px' }}
-            aria-hidden="true"
-          >
-            {isLoading ? 'hourglass_top' : 'menu_book'}
-          </span>
+          <AppIcon
+            name={isLoading ? 'hourglass_top' : 'menu_book'}
+            size={48}
+            className="text-primary"
+          />
           <h1 className="font-headline text-headline-lg text-on-surface">
             {isLoading ? 'جارٍ تحميل الكتاب...' : 'تعذّر العثور على الكتاب'}
           </h1>
@@ -647,6 +649,7 @@ function ReaderContent({ book }) {
   return (
     <div
       dir={cfg.dir}
+      lang={cfg.lang}
       style={{ '--reader-scale': zoom, backgroundColor: HERITAGE_DESK_BACKGROUND }}
       className="kindle-shell min-h-screen font-body antialiased flex flex-col"
     >
@@ -663,9 +666,7 @@ function ReaderContent({ book }) {
           aria-live="polite"
           className="fixed top-[60px] left-1/2 -translate-x-1/2 z-50 max-w-[92vw] px-gutter-lg py-3 arch-teal-btn rounded-md shadow-lg flex items-center gap-gutter-sm font-label text-label-md text-center"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-            bookmark_added
-          </span>
+          <AppIcon name="bookmark_added" size={24} />
           <span dir="auto">{resumeNotice}</span>
         </div>
       ) : null}
@@ -684,9 +685,7 @@ function ReaderContent({ book }) {
               aria-label="العودة للرف"
               className="kindle-tool-btn inline-flex items-center justify-center gap-1.5 min-w-[48px] min-h-[48px] px-2.5 rounded-lg font-label text-label-md lang-ar shrink-0 whitespace-nowrap focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                {cfg.dir === 'rtl' ? 'arrow_forward' : 'arrow_back'}
-              </span>
+              <AppIcon name={cfg.dir === 'rtl' ? 'arrow_forward' : 'arrow_back'} size={18} />
               <span className="hidden sm:inline">العودة للرف</span>
             </Link>
 
@@ -699,9 +698,7 @@ function ReaderContent({ book }) {
               onClick={() => setSidebarOpen((previous) => !previous)}
               className={`${TOPBAR_TOOL_CLASS} min-w-[48px] px-0`}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                dock_to_right
-              </span>
+              <AppIcon name="dock_to_right" size={20} />
             </button>
           </div>
 
@@ -793,9 +790,7 @@ function ReaderContent({ book }) {
                 onClick={toggleFitWidth}
                 className={FIT_WIDTH_TOOL_CLASS}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                  fit_screen
-                </span>
+                <AppIcon name="fit_screen" size={18} />
                 <span className="hidden lg:inline whitespace-nowrap">ملء العرض</span>
               </button>
             </div>
@@ -808,9 +803,7 @@ function ReaderContent({ book }) {
               onClick={handleTtsToggle}
               className={TOPBAR_TOOL_CLASS}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                {tts.isSpeaking ? 'stop_circle' : 'volume_up'}
-              </span>
+              <AppIcon name={tts.isSpeaking ? 'stop_circle' : 'volume_up'} size={18} />
               <span className={TOPBAR_LABEL_CLASS}>
                 {tts.isSpeaking ? 'إيقاف TTS' : 'استماع TTS'}
               </span>
@@ -826,9 +819,7 @@ function ReaderContent({ book }) {
               }
               className={TOPBAR_TOOL_CLASS}
             >
-              <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                {effectiveMode === 'accessible' ? 'contrast' : 'auto_stories'}
-              </span>
+              <AppIcon name={effectiveMode === 'accessible' ? 'contrast' : 'auto_stories'} size={18} />
               <span className={TOPBAR_LABEL_CLASS}>النص / التباين</span>
             </button>
           </nav>
@@ -1003,9 +994,7 @@ function ReaderContent({ book }) {
           disabled={clampedPage <= 1}
           className="hc-control-btn reader-page-turn pointer-events-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-arch-border bg-surface-card text-arch-ink shadow-[0_6px_18px_-6px_rgba(30,41,59,0.16)] transition-colors duration-state-change ease-state-change hover:border-primary hover:bg-white hover:text-primary focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-            {cfg.prevArrow}
-          </span>
+          <AppIcon name={cfg.prevArrow} size={24} />
         </button>
 
         <button
@@ -1016,9 +1005,7 @@ function ReaderContent({ book }) {
           disabled={clampedPage >= totalPages}
           className="hc-control-btn reader-page-turn pointer-events-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-arch-border bg-surface-card text-arch-ink shadow-[0_6px_18px_-6px_rgba(30,41,59,0.16)] transition-colors duration-state-change ease-state-change hover:border-primary hover:bg-white hover:text-primary focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-30"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-            {cfg.nextArrow}
-          </span>
+          <AppIcon name={cfg.nextArrow} size={24} />
         </button>
       </nav>
 

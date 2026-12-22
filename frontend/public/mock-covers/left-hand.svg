@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" role="img" aria-labelledby="title desc">
+  <title id="title">Winter night with crescent moon and hand</title>
+  <desc id="desc">A pale crescent moon hangs over a stylized hand against a cold teal night sky.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#081F2B"/>
+      <stop offset="0.55" stop-color="#124255"/>
+      <stop offset="1" stop-color="#1D5D6E"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.72" cy="0.22" r="0.6">
+      <stop offset="0" stop-color="#F0D29A" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#D9A45F" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#D9A45F" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="moon">
+      <circle cx="286" cy="132" r="58" fill="#FFFFFF"/>
+      <circle cx="308" cy="112" r="50" fill="#000000"/>
+    </mask>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <rect width="400" height="600" fill="url(#glow)"/>
+  <g fill="#F4E5C7" opacity="0.8">
+    <circle cx="68" cy="92" r="2.2"/>
+    <circle cx="122" cy="148" r="1.6"/>
+    <circle cx="176" cy="82" r="2"/>
+    <circle cx="336" cy="214" r="1.8"/>
+    <circle cx="58" cy="234" r="1.5"/>
+    <circle cx="242" cy="52" r="1.4"/>
+  </g>
+  <circle cx="286" cy="132" r="58" fill="#F1DDBA" mask="url(#moon)"/>
+  <circle cx="286" cy="132" r="74" fill="none" stroke="#E4C891" stroke-width="1.5" opacity="0.35"/>
+  <path d="M0 520 C72 486 128 494 188 532 C248 570 312 568 400 508 L400 600 L0 600 Z" fill="#0A2733" opacity="0.85"/>
+  <path d="M208 556 C176 528 152 492 142 452 C132 414 136 378 154 350 L164 304 C168 284 192 288 190 310 L184 372 L196 274 C198 252 224 254 222 276 L218 380 L232 280 C236 258 260 264 256 286 L248 392 L268 302 C274 280 298 288 292 312 L270 454 C262 496 240 530 208 556 Z" fill="#EEDCB9" opacity="0.9"/>
+  <path d="M154 350 C170 370 176 398 170 430 L248 392" fill="none" stroke="#9BB9BD" stroke-width="2" opacity="0.45"/>
+  <rect x="28" y="28" width="344" height="544" rx="4" fill="none" stroke="#E6CC9A" stroke-width="1.2" opacity="0.35"/>
+</svg>

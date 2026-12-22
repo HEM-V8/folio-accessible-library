@@ -18,6 +18,35 @@ const FRONTEND_DIST = process.env.FRONTEND_DIST
 const FRONTEND_INDEX = path.join(FRONTEND_DIST, 'index.html')
 const hasFrontendBuild = fs.existsSync(FRONTEND_INDEX)
 
+const IMMUTABLE_CACHE_CONTROL = 'public, max-age=31536000, immutable'
+const STATIC_CACHE_CONTROL = 'public, max-age=604800'
+const PLACEHOLDER_CACHE_CONTROL = 'public, max-age=3600'
+const HTML_CACHE_CONTROL = 'no-cache'
+
+function setCoverCacheHeaders(res, filePath) {
+  const isPlaceholder = path.basename(filePath) === 'placeholder.svg'
+  res.setHeader(
+    'Cache-Control',
+    isPlaceholder ? PLACEHOLDER_CACHE_CONTROL : IMMUTABLE_CACHE_CONTROL,
+  )
+}
+
+function setFrontendCacheHeaders(res, filePath) {
+  const relativePath = path.relative(FRONTEND_DIST, filePath).split(path.sep).join('/')
+  if (relativePath === 'index.html') {
+    res.setHeader('Cache-Control', HTML_CACHE_CONTROL)
+  } else if (relativePath.startsWith('assets/')) {
+    res.setHeader('Cache-Control', IMMUTABLE_CACHE_CONTROL)
+  } else {
+    res.setHeader('Cache-Control', STATIC_CACHE_CONTROL)
+  }
+}
+
+function sendFrontendIndex(res) {
+  res.setHeader('Cache-Control', HTML_CACHE_CONTROL)
+  return res.sendFile(FRONTEND_INDEX)
+}
+
 const app = express()
 
 app.use(
@@ -26,7 +55,7 @@ app.use(
   }),
 )
 app.use(express.json({ limit: '1mb' }))
-app.use('/covers', express.static(COVERS_DIR, { maxAge: '7d', immutable: true }))
+app.use('/covers', express.static(COVERS_DIR, { setHeaders: setCoverCacheHeaders }))
 
 app.get('/api/health', (req, res) => {
   const books = db.prepare('SELECT COUNT(*) AS count FROM books').get().count
@@ -43,11 +72,20 @@ app.use('/api', (req, res) => {
 })
 
 if (hasFrontendBuild) {
-  app.use(express.static(FRONTEND_DIST, { index: 'index.html', maxAge: '1h' }))
-  app.get(/^\/(?!api(?:\/|$)|covers(?:\/|$)).*/, (req, res, next) => {
-    if (req.method !== 'GET' && req.method !== 'HEAD') return next()
-    return res.sendFile(FRONTEND_INDEX)
-  })
+  app.get(['/', '/index.html'], (req, res) => sendFrontendIndex(res))
+  app.use(
+    express.static(FRONTEND_DIST, {
+      index: false,
+      setHeaders: setFrontendCacheHeaders,
+    }),
+  )
+  app.get(
+    /^\/(?!api(?:\/|$)|covers(?:\/|$)|assets(?:\/|$)).*/,
+    (req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+      return sendFrontendIndex(res)
+    },
+  )
 } else {
   app.get('/', (req, res) => {
     res.json({

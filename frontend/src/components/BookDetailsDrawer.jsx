@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import AppIcon from './AppIcon'
 import { useLibrary } from '../context/LibraryContext'
 import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
@@ -25,6 +26,7 @@ export default function BookDetailsDrawer() {
     detailsBook,
     closeDetailsDrawer,
     openMoveModal,
+    openRemoveConfirm,
     updateBookMetadata,
     announce,
   } = useLibrary()
@@ -37,6 +39,7 @@ export default function BookDetailsDrawer() {
       book={detailsBook}
       closeDetailsDrawer={closeDetailsDrawer}
       openMoveModal={openMoveModal}
+      openRemoveConfirm={openRemoveConfirm}
       updateBookMetadata={updateBookMetadata}
       announce={announce}
     />
@@ -47,6 +50,7 @@ function DrawerPanel({
   book,
   closeDetailsDrawer,
   openMoveModal,
+  openRemoveConfirm,
   updateBookMetadata,
   announce,
 }) {
@@ -136,6 +140,12 @@ function DrawerPanel({
     openMoveModal(book)
   }
 
+  function handleRemove() {
+    if (isSpeaking && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    closeDetailsDrawer()
+    openRemoveConfirm(book)
+  }
+
   function toggleListen() {
     if (!('speechSynthesis' in window)) {
       setStatusMessage('القراءة الصوتية غير مدعومة في هذا المتصفح.')
@@ -222,9 +232,7 @@ function DrawerPanel({
             }}
             className="inline-flex items-center gap-1.5 min-h-[48px] px-3 rounded-sm arch-ink-muted hover:text-primary hover:bg-surface-container/70 font-label text-label-md lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary disabled:opacity-50"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-              {editing ? 'close' : 'edit'}
-            </span>
+            <AppIcon name={editing ? 'close' : 'edit'} size={20} />
             <span>{editing ? 'إلغاء التعديل' : 'تعديل البيانات'}</span>
           </button>
 
@@ -235,9 +243,7 @@ function DrawerPanel({
             onClick={handleRequestClose}
             className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full arch-ink hover:bg-surface-container transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-              close
-            </span>
+            <AppIcon name="close" size={22} />
           </button>
         </header>
 
@@ -348,9 +354,7 @@ function DrawerPanel({
                 aria-busy={saving}
                 className="arch-teal-btn min-h-[48px] px-4 rounded-md inline-flex items-center justify-center gap-2 font-label text-label-md lang-ar disabled:opacity-60 focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                  save
-                </span>
+                <AppIcon name="save" size={20} />
                 <span>{saving ? 'جارٍ الحفظ...' : 'حفظ التغييرات'}</span>
               </button>
               <button
@@ -375,6 +379,8 @@ function DrawerPanel({
                     <img
                       src={book.cover}
                       alt={`غلاف كتاب ${title}`}
+                      loading="lazy"
+                      decoding="async"
                       onError={() => setImageFailed(true)}
                       className="w-full h-full object-cover"
                     />
@@ -453,9 +459,7 @@ function DrawerPanel({
                 onClick={handleRead}
                 className="arch-teal-btn w-full min-h-[48px] px-4 rounded-md inline-flex items-center justify-center gap-2 font-label text-label-md lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                  menu_book
-                </span>
+                <AppIcon name="menu_book" size={20} />
                 <span>متابعة القراءة</span>
               </button>
 
@@ -466,9 +470,7 @@ function DrawerPanel({
                   onClick={toggleListen}
                   className="arch-outline-btn min-h-[48px] px-3 rounded-md inline-flex items-center justify-center gap-1.5 font-label text-label-md lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                    {isSpeaking ? 'stop_circle' : 'volume_up'}
-                  </span>
+                  <AppIcon name={isSpeaking ? 'stop_circle' : 'volume_up'} size={20} />
                   <span>{isSpeaking ? 'إيقاف الاستماع' : 'استماع صوتي'}</span>
                 </button>
 
@@ -477,12 +479,19 @@ function DrawerPanel({
                   onClick={handleMove}
                   className="arch-outline-btn min-h-[48px] px-3 rounded-md inline-flex items-center justify-center gap-1.5 font-label text-label-md lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                    drive_file_move
-                  </span>
+                  <AppIcon name="drive_file_move" size={20} />
                   <span>نقل إلى رف</span>
                 </button>
               </div>
+
+              <button
+                type="button"
+                onClick={handleRemove}
+                className="arch-outline-btn w-full min-h-[48px] px-4 rounded-md inline-flex items-center justify-center gap-2 font-label text-label-md lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
+              >
+                <AppIcon name="warning" size={20} />
+                <span>إزالة من المكتبة</span>
+              </button>
             </footer>
           </>
         )}
