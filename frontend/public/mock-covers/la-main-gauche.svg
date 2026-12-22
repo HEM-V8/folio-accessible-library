@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" role="img" aria-labelledby="title desc">
+  <title id="title">Two mirrored winter moons</title>
+  <desc id="desc">A golden crescent and its violet reflection face each other across a still snowy horizon.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#2A214D"/>
+      <stop offset="0.58" stop-color="#554587"/>
+      <stop offset="1" stop-color="#7E6AA8"/>
+    </linearGradient>
+    <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#E8D9C2" stop-opacity="0.72"/>
+      <stop offset="1" stop-color="#8D7DB0" stop-opacity="0.2"/>
+    </linearGradient>
+    <mask id="moonLeft">
+      <circle cx="142" cy="204" r="70" fill="#FFFFFF"/>
+      <circle cx="168" cy="184" r="62" fill="#000000"/>
+    </mask>
+    <mask id="moonRight">
+      <circle cx="258" cy="204" r="70" fill="#FFFFFF"/>
+      <circle cx="232" cy="184" r="62" fill="#000000"/>
+    </mask>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <g fill="#F3E3C4" opacity="0.72">
+    <circle cx="68" cy="98" r="2"/>
+    <circle cx="318" cy="92" r="2.4"/>
+    <circle cx="196" cy="58" r="1.5"/>
+    <circle cx="334" cy="308" r="1.8"/>
+    <circle cx="80" cy="332" r="1.4"/>
+  </g>
+  <circle cx="142" cy="204" r="70" fill="#F1D7A6" mask="url(#moonLeft)"/>
+  <circle cx="258" cy="204" r="70" fill="#CDBBE8" mask="url(#moonRight)"/>
+  <path d="M200 104 V504" stroke="#F3E3C4" stroke-width="1.2" opacity="0.34"/>
+  <path d="M200 160 L208 180 L228 188 L208 196 L200 216 L192 196 L172 188 L192 180 Z" fill="#F4DFC0" opacity="0.9"/>
+  <circle cx="200" cy="188" r="46" fill="none" stroke="#EAD8C4" stroke-width="1.4" opacity="0.4"/>
+  <path d="M0 462 C80 434 150 450 216 468 C286 486 342 464 400 438 L400 600 L0 600 Z" fill="url(#snow)"/>
+  <path d="M0 510 C88 486 166 506 236 520 C300 532 354 504 400 486" fill="none" stroke="#F4E7D2" stroke-width="2" opacity="0.4"/>
+  <path d="M112 446 L132 414 L152 446 Z M248 448 L270 410 L292 448 Z" fill="#2A214D" opacity="0.5"/>
+  <rect x="28" y="28" width="344" height="544" rx="4" fill="none" stroke="#F0DFC8" stroke-width="1.2" opacity="0.34"/>
+</svg>

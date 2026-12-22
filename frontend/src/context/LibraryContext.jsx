@@ -5,6 +5,9 @@ import {
   fetchBooks,
   fetchShelves,
   moveBookToShelf as apiMoveBookToShelf,
+  moveBooksToShelf as apiMoveBooksToShelf,
+  removeBook as apiRemoveBook,
+  removeBooks as apiRemoveBooks,
   updateBookMetadata as apiUpdateBookMetadata,
   updateProgress as apiUpdateProgress,
 } from '../services/api'
@@ -38,14 +41,32 @@ function createSearchPredicate(query) {
   return composePredicates(tokens.map(createTokenPredicate))
 }
 
+function collectTargetIds(targets) {
+  const list = Array.isArray(targets) ? targets : [targets]
+  const ids = []
+  const seen = new Set()
+  for (const target of list) {
+    const id = target && typeof target === 'object' ? target.id : target
+    if (id === undefined || id === null || id === '') continue
+    const key = String(id)
+    if (seen.has(key)) continue
+    seen.add(key)
+    ids.push(id)
+  }
+  return ids
+}
+
 export function LibraryProvider({ children }) {
   const [books, setBooks] = useState([])
   const [shelves, setShelves] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [isScanModalOpen, setScanModalOpen] = useState(false)
-  const [moveModalBook, setMoveModalBook] = useState(null)
+  const [moveModalBookIds, setMoveModalBookIds] = useState([])
   const [detailsBook, setDetailsBook] = useState(null)
+  const [removeConfirmIds, setRemoveConfirmIds] = useState([])
+  const [selectedBookIds, setSelectedBookIds] = useState([])
+  const [isSelectionMode, setIsSelectionMode] = useState(false)
   const [announcement, setAnnouncement] = useState('')
 
   useEffect(() => {
@@ -70,8 +91,12 @@ export function LibraryProvider({ children }) {
       fetchBooks(),
       fetchShelves(),
     ])
+    const loadedKeys = new Set(loadedBooks.map((book) => String(book.id)))
     setBooks(loadedBooks)
     setShelves(loadedShelves)
+    setSelectedBookIds((prev) =>
+      prev.filter((id) => loadedKeys.has(String(id))),
+    )
     setIsLoading(false)
   }, [])
 
@@ -93,11 +118,37 @@ export function LibraryProvider({ children }) {
   const openScanModal = useCallback(() => setScanModalOpen(true), [])
   const closeScanModal = useCallback(() => setScanModalOpen(false), [])
 
-  const openMoveModal = useCallback((book) => setMoveModalBook(book), [])
-  const closeMoveModal = useCallback(() => setMoveModalBook(null), [])
+  const openMoveModal = useCallback((targets) => {
+    const ids = collectTargetIds(targets)
+    if (ids.length > 0) setMoveModalBookIds(ids)
+  }, [])
+  const closeMoveModal = useCallback(() => setMoveModalBookIds([]), [])
+
+  const openRemoveConfirm = useCallback((targets) => {
+    const ids = collectTargetIds(targets)
+    if (ids.length > 0) setRemoveConfirmIds(ids)
+  }, [])
+  const closeRemoveConfirm = useCallback(() => setRemoveConfirmIds([]), [])
 
   const openDetailsDrawer = useCallback((book) => setDetailsBook(book), [])
   const closeDetailsDrawer = useCallback(() => setDetailsBook(null), [])
+
+  const moveModalBooks = useMemo(() => {
+    if (moveModalBookIds.length === 0) return []
+    const booksById = new Map(books.map((book) => [String(book.id), book]))
+    return moveModalBookIds
+      .map((id) => booksById.get(String(id)))
+      .filter(Boolean)
+  }, [books, moveModalBookIds])
+  const moveModalBook = moveModalBooks[0] ?? null
+
+  const removeConfirmBooks = useMemo(() => {
+    if (removeConfirmIds.length === 0) return []
+    const booksById = new Map(books.map((book) => [String(book.id), book]))
+    return removeConfirmIds
+      .map((id) => booksById.get(String(id)))
+      .filter(Boolean)
+  }, [books, removeConfirmIds])
 
   const filteredBooks = useMemo(() => {
     const predicate = createSearchPredicate(searchQuery)
@@ -105,6 +156,78 @@ export function LibraryProvider({ children }) {
       predicate ? items.filter(predicate) : items,
     )(books)
   }, [books, searchQuery])
+
+  const selectedKeySet = useMemo(
+    () => new Set(selectedBookIds.map((id) => String(id))),
+    [selectedBookIds],
+  )
+  const selectedBooks = useMemo(
+    () => books.filter((book) => selectedKeySet.has(String(book.id))),
+    [books, selectedKeySet],
+  )
+  const allFilteredSelected = useMemo(
+    () =>
+      filteredBooks.length > 0 &&
+      filteredBooks.every((book) => selectedKeySet.has(String(book.id))),
+    [filteredBooks, selectedKeySet],
+  )
+
+  const isBookSelected = useCallback(
+    (bookId) => selectedKeySet.has(String(bookId)),
+    [selectedKeySet],
+  )
+
+  const toggleBookSelection = useCallback((bookId) => {
+    if (bookId === undefined || bookId === null) return
+    const key = String(bookId)
+    setSelectedBookIds((prev) =>
+      prev.some((id) => String(id) === key)
+        ? prev.filter((id) => String(id) !== key)
+        : [...prev, bookId],
+    )
+    setIsSelectionMode(true)
+  }, [])
+
+  const selectBooks = useCallback((bookIds) => {
+    const ids = collectTargetIds(bookIds)
+    if (ids.length === 0) return
+    setSelectedBookIds(ids)
+    setIsSelectionMode(true)
+  }, [])
+
+  const selectAllFiltered = useCallback(() => {
+    if (filteredBooks.length === 0) return
+    setSelectedBookIds(filteredBooks.map((book) => book.id))
+    setIsSelectionMode(true)
+  }, [filteredBooks])
+
+  const toggleSelectAllFiltered = useCallback(() => {
+    if (allFilteredSelected) {
+      setSelectedBookIds([])
+      return
+    }
+    if (filteredBooks.length === 0) return
+    setSelectedBookIds(filteredBooks.map((book) => book.id))
+    setIsSelectionMode(true)
+  }, [allFilteredSelected, filteredBooks])
+
+  const clearSelection = useCallback(() => {
+    setSelectedBookIds([])
+  }, [])
+
+  const exitSelectionMode = useCallback(() => {
+    setSelectedBookIds([])
+    setIsSelectionMode(false)
+  }, [])
+
+  const toggleSelectionMode = useCallback(() => {
+    if (isSelectionMode) {
+      setIsSelectionMode(false)
+      setSelectedBookIds([])
+      return
+    }
+    setIsSelectionMode(true)
+  }, [isSelectionMode])
 
   const booksByShelf = useCallback(
     (shelfId) =>
@@ -151,19 +274,148 @@ export function LibraryProvider({ children }) {
     [announce],
   )
 
-  const moveBookToShelf = useCallback(async (bookId, shelfId) => {
-    const shelf = shelves.find((item) => String(item.id) === String(shelfId))
-    setBooks((prev) =>
-      prev.map((book) =>
-        String(book.id) === String(bookId) ? { ...book, shelfId } : book,
-      ),
-    )
-    setMoveModalBook(null)
-    if (shelf) {
-      announce(`تم نقل الكتاب إلى رف «${shelf.name}».`)
-    }
-    await apiMoveBookToShelf(bookId, shelfId)
-  }, [shelves, announce])
+  const moveBooksToShelf = useCallback(
+    async (bookIds, shelfId) => {
+      const ids = collectTargetIds(bookIds)
+      if (ids.length === 0) {
+        return {
+          success: false,
+          shelfId,
+          bookIds: [],
+          movedCount: 0,
+          moves: [],
+          error: 'No books selected',
+        }
+      }
+      const shelf = shelves.find((item) => String(item.id) === String(shelfId))
+      const movedKeys = new Set(ids.map((id) => String(id)))
+      const previousShelves = new Map(
+        books
+          .filter((book) => movedKeys.has(String(book.id)))
+          .map((book) => [String(book.id), book.shelfId]),
+      )
+
+      setBooks((prev) =>
+        prev.map((book) =>
+          movedKeys.has(String(book.id)) ? { ...book, shelfId } : book,
+        ),
+      )
+      setMoveModalBookIds([])
+      const remainingSelected = selectedBookIds.filter(
+        (id) => !movedKeys.has(String(id)),
+      )
+      setSelectedBookIds(remainingSelected)
+      if (selectedBookIds.length > 0 && remainingSelected.length === 0) {
+        setIsSelectionMode(false)
+      }
+
+      const result =
+        ids.length === 1
+          ? await apiMoveBookToShelf(ids[0], shelfId)
+          : await apiMoveBooksToShelf(ids, shelfId)
+
+      if (!result?.success) {
+        setBooks((prev) =>
+          prev.map((book) => {
+            const key = String(book.id)
+            if (!movedKeys.has(key) || !previousShelves.has(key)) return book
+            return { ...book, shelfId: previousShelves.get(key) }
+          }),
+        )
+        announce(
+          ids.length > 1
+            ? 'تعذّر نقل الكتب إلى الرف. تحقّق من الاتصال بالخادم المحلي.'
+            : 'تعذّر نقل الكتاب إلى الرف. تحقّق من الاتصال بالخادم المحلي.',
+        )
+        return result
+      }
+
+      if (shelf) {
+        announce(
+          ids.length > 1
+            ? `تم نقل ${ids.length} كتب إلى رف «${shelf.name}».`
+            : `تم نقل الكتاب إلى رف «${shelf.name}».`,
+        )
+      }
+      return result
+    },
+    [books, selectedBookIds, shelves, announce],
+  )
+
+  const moveBookToShelf = useCallback(
+    (bookId, shelfId) => moveBooksToShelf([bookId], shelfId),
+    [moveBooksToShelf],
+  )
+
+  const removeBooks = useCallback(
+    async (bookIds) => {
+      const ids = collectTargetIds(bookIds)
+      if (ids.length === 0) {
+        return {
+          success: false,
+          removedIds: [],
+          removedCount: 0,
+          missingIds: [],
+          filesDeleted: false,
+          error: 'No books selected',
+        }
+      }
+      const removedKeys = new Set(ids.map((id) => String(id)))
+      const removedBooks = books.filter((book) =>
+        removedKeys.has(String(book.id)),
+      )
+
+      const result =
+        ids.length === 1
+          ? await apiRemoveBook(ids[0])
+          : await apiRemoveBooks(ids)
+
+      if (!result?.success) {
+        announce(
+          ids.length > 1
+            ? 'تعذّرت إزالة الكتب من المكتبة. تحقّق من الاتصال بالخادم المحلي.'
+            : 'تعذّرت إزالة الكتاب من المكتبة. تحقّق من الاتصال بالخادم المحلي.',
+        )
+        return result
+      }
+
+      setBooks((prev) =>
+        prev.filter((book) => !removedKeys.has(String(book.id))),
+      )
+      const remainingSelected = selectedBookIds.filter(
+        (id) => !removedKeys.has(String(id)),
+      )
+      setSelectedBookIds(remainingSelected)
+      if (selectedBookIds.length > 0 && remainingSelected.length === 0) {
+        setIsSelectionMode(false)
+      }
+      setMoveModalBookIds((prev) =>
+        prev.filter((id) => !removedKeys.has(String(id))),
+      )
+      setDetailsBook((prev) =>
+        prev && removedKeys.has(String(prev.id)) ? null : prev,
+      )
+      setRemoveConfirmIds([])
+
+      if (ids.length > 1) {
+        announce(
+          `تمت إزالة ${ids.length} كتب من المكتبة. الملفات الأصلية على القرص لم تُحذف.`,
+        )
+      } else {
+        const title = removedBooks[0]?.title || 'كتاب بلا عنوان'
+        announce(
+          `تمت إزالة كتاب «${title}» من المكتبة. الملف الأصلي على القرص لم يُحذف.`,
+        )
+      }
+      return result
+    },
+    [books, selectedBookIds, announce],
+  )
+
+  const confirmRemove = useCallback(async () => {
+    if (removeConfirmIds.length === 0) return null
+    return removeBooks(removeConfirmIds)
+  }, [removeBooks, removeConfirmIds])
 
   const addShelf = useCallback(async (name) => {
     const trimmed = String(name || '').trim()
@@ -191,6 +443,7 @@ export function LibraryProvider({ children }) {
       isScanModalOpen,
       openScanModal,
       closeScanModal,
+      moveModalBooks,
       moveModalBook,
       openMoveModal,
       closeMoveModal,
@@ -198,6 +451,26 @@ export function LibraryProvider({ children }) {
       openDetailsDrawer,
       closeDetailsDrawer,
       moveBookToShelf,
+      moveBooksToShelf,
+      selectedBookIds,
+      selectedBooks,
+      selectedCount: selectedBooks.length,
+      isSelectionMode,
+      allFilteredSelected,
+      isBookSelected,
+      toggleBookSelection,
+      selectBooks,
+      selectAllFiltered,
+      toggleSelectAllFiltered,
+      clearSelection,
+      exitSelectionMode,
+      toggleSelectionMode,
+      removeConfirmIds,
+      removeConfirmBooks,
+      openRemoveConfirm,
+      closeRemoveConfirm,
+      removeBooks,
+      confirmRemove,
       updateBookMetadata,
       updateBookProgress,
       addShelf,
@@ -217,6 +490,7 @@ export function LibraryProvider({ children }) {
       isScanModalOpen,
       openScanModal,
       closeScanModal,
+      moveModalBooks,
       moveModalBook,
       openMoveModal,
       closeMoveModal,
@@ -224,6 +498,25 @@ export function LibraryProvider({ children }) {
       openDetailsDrawer,
       closeDetailsDrawer,
       moveBookToShelf,
+      moveBooksToShelf,
+      selectedBookIds,
+      selectedBooks,
+      isSelectionMode,
+      allFilteredSelected,
+      isBookSelected,
+      toggleBookSelection,
+      selectBooks,
+      selectAllFiltered,
+      toggleSelectAllFiltered,
+      clearSelection,
+      exitSelectionMode,
+      toggleSelectionMode,
+      removeConfirmIds,
+      removeConfirmBooks,
+      openRemoveConfirm,
+      closeRemoveConfirm,
+      removeBooks,
+      confirmRemove,
       updateBookMetadata,
       updateBookProgress,
       addShelf,

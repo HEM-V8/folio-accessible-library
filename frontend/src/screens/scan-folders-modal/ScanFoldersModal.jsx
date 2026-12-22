@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import AppIcon from '../../components/AppIcon'
 import { useLibrary } from '../../context/LibraryContext'
 import { scanFolders, uploadBooks } from '../../services/api'
 import { useKeyboardNavigation } from '../../utils/hof/withKeyboardNavigation'
@@ -334,9 +335,7 @@ export default function ScanFoldersModal() {
             onClick={handleClose}
             className={`arch-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors ${focusRing}`}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-              close
-            </span>
+            <AppIcon name="close" size={22} />
           </button>
         </header>
 
@@ -406,9 +405,7 @@ export default function ScanFoldersModal() {
                 dir="ltr"
                 className="arch-outline-btn inline-flex items-center gap-1.5 ps-3 rounded-full font-mono text-mono-badge max-w-full"
               >
-                <span className="material-symbols-outlined arch-teal-text shrink-0" style={{ fontSize: '16px' }} aria-hidden="true">
-                  folder
-                </span>
+                <AppIcon name="folder" size={16} className="arch-teal-text shrink-0" />
                 <span className="break-all">{folder}</span>
                 <button
                   type="button"
@@ -416,9 +413,7 @@ export default function ScanFoldersModal() {
                   onClick={() => removeFolder(folder)}
                   className={`inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors hover:bg-surface-container ${focusRing}`}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '18px' }} aria-hidden="true">
-                    close
-                  </span>
+                  <AppIcon name="close" size={18} />
                 </button>
               </span>
             ))}
@@ -431,21 +426,19 @@ export default function ScanFoldersModal() {
         >
           <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
             <span className="font-title text-title-md arch-ink flex items-center gap-2">
-              <span
-                className={`material-symbols-outlined ${
-                  isFinished && hasErrors ? 'arch-amber-text' : 'arch-teal-text'
-                }`}
-                style={{ fontSize: '20px' }}
-                aria-hidden="true"
-              >
-                {isFinished
-                  ? hasErrors
-                    ? 'warning'
-                    : 'check_circle'
-                  : isScanning
-                    ? 'sync'
-                    : 'folder'}
-              </span>
+              <AppIcon
+                name={
+                  isFinished
+                    ? hasErrors
+                      ? 'warning'
+                      : 'check_circle'
+                    : isScanning
+                      ? 'sync'
+                      : 'folder'
+                }
+                size={20}
+                className={isFinished && hasErrors ? 'arch-amber-text' : 'arch-teal-text'}
+              />
               <span>{statusLabel}</span>
             </span>
             <span className="font-mono text-mono-badge arch-muted tabular-nums">
@@ -509,9 +502,7 @@ export default function ScanFoldersModal() {
             className="arch-alert rounded-md p-gutter-md flex flex-col gap-gutter-xs"
           >
             <span className="font-title text-title-md flex items-center gap-2">
-              <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-                warning
-              </span>
+              <AppIcon name="warning" size={22} />
               {isUploadAction ? 'ملاحظات الإضافة' : 'ملاحظات الفحص'}
             </span>
             <ul className="list-disc ps-6 flex flex-col gap-gutter-xs">
@@ -540,9 +531,7 @@ export default function ScanFoldersModal() {
             onClick={toggleManualInput}
             className={`self-start inline-flex items-center justify-center gap-1.5 min-h-[48px] px-2 rounded-md font-label text-label-md arch-muted hover:arch-ink transition-colors ${focusRing}`}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-              {showManualInput ? 'expand_less' : 'expand_more'}
-            </span>
+            <AppIcon name={showManualInput ? 'expand_less' : 'expand_more'} size={20} />
             <span>إدخال مسار يدوياً (للمتقدمين)</span>
           </button>
 
@@ -571,9 +560,7 @@ export default function ScanFoldersModal() {
                   type="submit"
                   className={`arch-outline-btn inline-flex items-center justify-center gap-1.5 min-h-[48px] px-5 rounded-md font-label text-label-md whitespace-nowrap transition-colors ${focusRing}`}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-                    add
-                  </span>
+                  <AppIcon name="add" size={20} />
                   إضافة مجلد
                 </button>
               </form>
@@ -595,9 +582,7 @@ export default function ScanFoldersModal() {
             disabled={isScanning}
             className={`arch-teal-btn inline-flex items-center justify-center gap-2 min-h-[48px] px-6 rounded-md font-label text-label-md transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${focusRing}`}
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-              {isScanning ? 'sync' : 'play_arrow'}
-            </span>
+            <AppIcon name={isScanning ? 'sync' : 'play_arrow'} size={20} />
             {isScanning
               ? isUploadAction
                 ? 'جارٍ العمل...'

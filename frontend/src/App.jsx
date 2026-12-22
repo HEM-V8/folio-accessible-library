@@ -1,8 +1,10 @@
 import { lazy, Suspense } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import BookDetailsDrawer from './components/BookDetailsDrawer'
+import FloatingActionBar from './components/FloatingActionBar'
 import Navbar from './components/Navbar'
 import MoveToShelfModal from './screens/MoveToShelfModal'
+import RemoveBooksDialog from './screens/RemoveBooksDialog'
 import ScanFoldersModal from './screens/scan-folders-modal/ScanFoldersModal'
 import LibraryDashboard from './screens/LibraryDashboard'
 
@@ -32,6 +34,7 @@ function LibraryLayout() {
     <>
       <Navbar />
       <Outlet />
+      <FloatingActionBar />
     </>
   )
 }
@@ -80,6 +83,7 @@ function App() {
       <BookDetailsDrawer />
       <ScanFoldersModal />
       <MoveToShelfModal />
+      <RemoveBooksDialog />
     </>
   )
 }

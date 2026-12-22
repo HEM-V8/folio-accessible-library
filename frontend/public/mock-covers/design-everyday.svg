@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" role="img" aria-labelledby="title desc">
+  <title id="title">Everyday objects in balance</title>
+  <desc id="desc">A geometric composition of a teapot, cup, circle, and square on warm paper.</desc>
+  <defs>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+      <path d="M32 0 L0 0 0 32" fill="none" stroke="#27313B" stroke-width="1" opacity="0.08"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="600" fill="#F4EBDD"/>
+  <rect width="400" height="600" fill="url(#grid)"/>
+  <circle cx="285" cy="148" r="84" fill="#C45B3B"/>
+  <circle cx="285" cy="148" r="52" fill="none" stroke="#F4EBDD" stroke-width="6" opacity="0.55"/>
+  <rect x="64" y="146" width="96" height="96" rx="8" fill="#1E3D47" transform="rotate(-8 112 194)"/>
+  <rect x="92" y="174" width="40" height="40" rx="4" fill="#E8B86A" transform="rotate(-8 112 194)"/>
+  <path d="M52 432 H348" stroke="#27313B" stroke-width="5" stroke-linecap="round"/>
+  <path d="M132 398 H244" stroke="#27313B" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M236 338 C282 330 302 356 300 384 C298 416 266 430 230 424" fill="none" stroke="#27313B" stroke-width="12" stroke-linecap="round"/>
+  <path d="M154 356 C170 346 180 330 182 314" fill="none" stroke="#27313B" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="192" cy="372" r="68" fill="#C45B3B"/>
+  <rect x="176" y="298" width="32" height="14" rx="7" fill="#27313B"/>
+  <circle cx="192" cy="288" r="10" fill="#27313B"/>
+  <path d="M138 372 C104 356 94 396 126 406" fill="none" stroke="#27313B" stroke-width="10" stroke-linecap="round"/>
+  <path d="M174 440 H218 L210 505 H182 Z" fill="#E8B86A"/>
+  <path d="M218 454 C246 448 250 486 220 482" fill="none" stroke="#E8B86A" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="79" cy="506" r="26" fill="#1E3D47"/>
+  <circle cx="79" cy="506" r="10" fill="#F4EBDD"/>
+  <rect x="28" y="28" width="344" height="544" rx="4" fill="none" stroke="#27313B" stroke-width="1.2" opacity="0.28"/>
+</svg>

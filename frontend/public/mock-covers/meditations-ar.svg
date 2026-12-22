@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" role="img" aria-labelledby="title desc">
+  <title id="title">Sun over a warm arch</title>
+  <desc id="desc">A golden sun rests inside nested terracotta and cream arches with a small geometric rosette.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#613D31"/>
+      <stop offset="0.55" stop-color="#985C41"/>
+      <stop offset="1" stop-color="#C78B56"/>
+    </linearGradient>
+    <linearGradient id="arch" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F0DFC2"/>
+      <stop offset="1" stop-color="#E4C99E"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <g fill="none" stroke="#F1DEC0" opacity="0.25">
+    <path d="M52 548 V324 A148 148 0 0 1 348 324 V548" stroke-width="2"/>
+    <path d="M80 548 V332 A120 120 0 0 1 320 332 V548" stroke-width="2"/>
+  </g>
+  <path d="M112 548 V306 A88 88 0 0 1 288 306 V548 Z" fill="url(#arch)"/>
+  <path d="M142 548 V324 A58 58 0 0 1 258 324 V548 Z" fill="#9E6145"/>
+  <circle cx="200" cy="322" r="40" fill="#E8B96B"/>
+  <circle cx="200" cy="322" r="56" fill="none" stroke="#E8B96B" stroke-width="2" opacity="0.65"/>
+  <path d="M0 548 H400" stroke="#F0DDC0" stroke-width="4"/>
+  <g transform="translate(200 452)" fill="none" stroke="#F0DFC2" stroke-width="3">
+    <rect x="-24" y="-24" width="48" height="48"/>
+    <rect x="-24" y="-24" width="48" height="48" transform="rotate(45)"/>
+    <circle r="8" fill="#E8B96B" stroke="none"/>
+  </g>
+  <g fill="#E8B96B" opacity="0.8">
+    <circle cx="64" cy="82" r="3"/>
+    <circle cx="338" cy="112" r="2.4"/>
+    <circle cx="316" cy="60" r="1.6"/>
+    <circle cx="74" cy="148" r="1.8"/>
+  </g>
+  <rect x="28" y="28" width="344" height="544" rx="4" fill="none" stroke="#F0DFC2" stroke-width="1.2" opacity="0.34"/>
+</svg>

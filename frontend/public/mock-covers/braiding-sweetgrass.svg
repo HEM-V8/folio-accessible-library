@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" role="img" aria-labelledby="title desc">
+  <title id="title">Braided sweetgrass</title>
+  <desc id="desc">Three golden and sage grass strands weave upward across a deep green field.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#183B2E"/>
+      <stop offset="1" stop-color="#34604B"/>
+    </linearGradient>
+    <linearGradient id="strandA" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#B78843"/>
+      <stop offset="1" stop-color="#F0D79B"/>
+    </linearGradient>
+    <linearGradient id="strandB" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#4F775D"/>
+      <stop offset="1" stop-color="#A5C08D"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="600" fill="url(#bg)"/>
+  <circle cx="302" cy="112" r="78" fill="#D7AD62" opacity="0.16"/>
+  <circle cx="302" cy="112" r="48" fill="none" stroke="#E7C98A" stroke-width="2" opacity="0.45"/>
+  <g fill="none" stroke-linecap="round">
+    <path d="M112 610 C30 512 330 478 212 374 C94 270 342 220 226 122 C158 66 190 20 238 -12" stroke="#0F2A20" stroke-width="46" opacity="0.35"/>
+    <path d="M112 610 C30 512 330 478 212 374 C94 270 342 220 226 122 C158 66 190 20 238 -12" stroke="url(#strandA)" stroke-width="28"/>
+    <path d="M288 610 C370 512 70 478 188 374 C306 270 58 220 174 122 C242 66 210 20 162 -12" stroke="url(#strandB)" stroke-width="28"/>
+    <path d="M180 610 C122 530 272 466 202 384 C134 302 266 246 198 146 C150 76 206 34 200 -12" stroke="#EADAB9" stroke-width="7" opacity="0.8"/>
+  </g>
+  <g fill="#E9CE91">
+    <ellipse cx="122" cy="182" rx="12" ry="30" transform="rotate(-38 122 182)"/>
+    <ellipse cx="276" cy="242" rx="11" ry="28" transform="rotate(34 276 242)"/>
+    <ellipse cx="128" cy="342" rx="10" ry="26" transform="rotate(30 128 342)"/>
+    <ellipse cx="274" cy="404" rx="11" ry="28" transform="rotate(-36 274 404)"/>
+  </g>
+  <g fill="#9BB68A" opacity="0.8">
+    <ellipse cx="236" cy="176" rx="9" ry="24" transform="rotate(36 236 176)"/>
+    <ellipse cx="164" cy="288" rx="8" ry="22" transform="rotate(-30 164 288)"/>
+    <ellipse cx="242" cy="456" rx="9" ry="24" transform="rotate(38 242 456)"/>
+  </g>
+  <rect x="28" y="28" width="344" height="544" rx="4" fill="none" stroke="#E7D6B2" stroke-width="1.2" opacity="0.35"/>
+</svg>

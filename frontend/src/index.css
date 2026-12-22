@@ -1,5 +1,194 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/cairo-arabic.woff2") format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF,
+    U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74,
+    U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7,
+    U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F,
+    U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37,
+    U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F,
+    U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F,
+    U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77,
+    U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3,
+    U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/cairo-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("/fonts/cairo-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/amiri-arabic-400.woff2") format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF,
+    U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74,
+    U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7,
+    U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F,
+    U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37,
+    U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F,
+    U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F,
+    U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77,
+    U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3,
+    U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/amiri-latin-ext-400.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("/fonts/amiri-latin-400.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/amiri-arabic-700.woff2") format("woff2");
+  unicode-range:
+    U+0600-06FF, U+0750-077F, U+0870-0891, U+0897-08E1, U+08E3-08FF,
+    U+200C-200E, U+2010-2011, U+204F, U+2E41, U+FB50-FDFF, U+FE70-FE74,
+    U+FE76-FEFC, U+102E0-102FB, U+10E60-10E7E, U+10EC2-10EC7,
+    U+10EC9-10EEE, U+10EF0-10EFF, U+1EE00-1EE03, U+1EE05-1EE1F,
+    U+1EE21-1EE22, U+1EE24, U+1EE27, U+1EE29-1EE32, U+1EE34-1EE37,
+    U+1EE39, U+1EE3B, U+1EE42, U+1EE47, U+1EE49, U+1EE4B, U+1EE4D-1EE4F,
+    U+1EE51-1EE52, U+1EE54, U+1EE57, U+1EE59, U+1EE5B, U+1EE5D, U+1EE5F,
+    U+1EE61-1EE62, U+1EE64, U+1EE67-1EE6A, U+1EE6C-1EE72, U+1EE74-1EE77,
+    U+1EE79-1EE7C, U+1EE7E, U+1EE80-1EE89, U+1EE8B-1EE9B, U+1EEA1-1EEA3,
+    U+1EEA5-1EEA9, U+1EEAB-1EEBB, U+1EEF0-1EEF1;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/amiri-latin-ext-700.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Amiri";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("/fonts/amiri-latin-700.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("/fonts/inter-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Merriweather";
+  font-style: normal;
+  font-weight: 400 700;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/merriweather-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Merriweather";
+  font-style: normal;
+  font-weight: 400 700;
+  font-stretch: 100%;
+  font-display: swap;
+  src: url("/fonts/merriweather-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Source Code Pro";
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("/fonts/source-code-pro-latin-ext.woff2") format("woff2");
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Source Code Pro";
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+  src: url("/fonts/source-code-pro-latin.woff2") format("woff2");
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC,
+    U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
 @theme {
   --color-calm-blue: #0f5c7a;
   --color-warm-off-white: #f8f6f0;
@@ -64,12 +253,12 @@
   --spacing-section: 40px;
   --spacing-page-margin: 32px;
 
-  --font-display: "Cairo", sans-serif;
-  --font-headline: "Cairo", sans-serif;
-  --font-title: "Cairo", sans-serif;
-  --font-body: "Cairo", sans-serif;
-  --font-label: "Cairo", sans-serif;
-  --font-mono: "Source Code Pro", monospace;
+  --font-display: "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, sans-serif;
+  --font-headline: "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, sans-serif;
+  --font-title: "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, sans-serif;
+  --font-body: "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, sans-serif;
+  --font-label: "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --text-display-lg: 36px;
   --text-display-lg--line-height: 48px;
@@ -242,17 +431,10 @@ body.high-contrast .border-surface-container-high {
   transition-duration: 200ms;
 }
 
-.material-symbols-outlined {
+.app-icon {
   display: inline-block;
-  width: 1em;
-  height: 1em;
-  line-height: 1 !important;
-  box-sizing: content-box;
-  overflow: hidden;
-  white-space: nowrap;
-  direction: ltr;
+  flex-shrink: 0;
   vertical-align: middle;
-  font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24;
 }
 
 [hidden] {
@@ -294,12 +476,12 @@ body.high-contrast .border-surface-container-high {
 .arch-teal-btn:hover {
   background-color: var(--arch-teal-hover);
 }
-.arch-teal-btn .material-symbols-outlined,
-.arch-outline-btn .material-symbols-outlined,
-.hc-primary-btn .material-symbols-outlined,
-.hc-control-btn .material-symbols-outlined,
-.set-accent-btn .material-symbols-outlined,
-.set-pill-btn .material-symbols-outlined {
+.arch-teal-btn .app-icon,
+.arch-outline-btn .app-icon,
+.hc-primary-btn .app-icon,
+.hc-control-btn .app-icon,
+.set-accent-btn .app-icon,
+.set-pill-btn .app-icon {
   color: inherit;
 }
 
@@ -411,6 +593,37 @@ body.high-contrast .border-surface-container-high {
     opacity: 0.9;
     transform: none;
   }
+}
+
+.arch-select-control {
+  opacity: 0;
+  transform: scale(0.92);
+  pointer-events: none;
+  transition:
+    opacity 140ms ease-out,
+    transform 140ms ease-out;
+}
+.arch-book-group:hover .arch-select-control,
+.arch-book-group:focus-within .arch-select-control,
+.arch-grid-card:hover .arch-select-control,
+.arch-grid-card:focus-within .arch-select-control,
+.arch-select-control.is-visible,
+.arch-select-control.is-checked {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+@media (hover: none) {
+  .arch-select-control {
+    opacity: 0.9;
+    transform: none;
+    pointer-events: auto;
+  }
+}
+
+.arch-grid-card.is-selected {
+  outline: 4px solid var(--color-arch-teal);
+  outline-offset: 3px;
 }
 
 .book-details-drawer {
@@ -675,7 +888,7 @@ body.high-contrast .border-surface-container-high {
   color: var(--arch-ink);
 }
 
-.arch-alert .material-symbols-outlined {
+.arch-alert .app-icon {
   color: var(--arch-amber);
 }
 
@@ -730,7 +943,6 @@ body.high-contrast .border-surface-container-high {
 .kindle-reading-copy.accessible-mode {
   font-size: calc(26px * var(--reader-scale, 1) * var(--folio-font-scale, 1));
   line-height: 2.25;
-  letter-spacing: 0.01em;
 }
 .kindle-nav-link {
   color: var(--color-arch-ink);
@@ -867,19 +1079,68 @@ body.high-contrast .border-surface-container-high {
 
 /* Language-aware typography */
 .lang-ar {
-  font-family: "Cairo", sans-serif;
+  font-family: "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic", "Noto Kufi Arabic", "AE_AlArabiya", "Geeza Pro", Tahoma, sans-serif;
 }
 .lang-latin {
-  font-family: "Inter", sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
 }
 .font-reading-ar {
-  font-family: "Amiri", "Cairo", serif;
+  font-family: "Amiri", "Cairo", "Noto Naskh Arabic", "Noto Sans Arabic", "Noto Kufi Arabic", "AE_AlArabiya", "Geeza Pro", Tahoma, serif;
 }
 .font-reading-latin {
-  font-family: "Merriweather", "Inter", serif;
+  font-family: "Merriweather", Georgia, serif;
 }
 .font-ui-latin {
-  font-family: "Inter", sans-serif;
+  font-family: "Inter", system-ui, sans-serif;
+}
+[dir="rtl"],
+[dir="rtl"] *,
+:lang(ar),
+:lang(ar) *,
+.reader-surface,
+.reader-surface *,
+.reader-prose,
+.reader-prose *,
+.kindle-reading-copy,
+.kindle-reading-copy *,
+.epub-rich,
+.epub-rich *,
+.textLayer,
+.textLayer span {
+  letter-spacing: 0 !important;
+}
+[dir="rtl"],
+:lang(ar),
+.font-reading-ar,
+.reader-surface,
+.reader-prose,
+.kindle-reading-copy,
+.epub-rich,
+.textLayer,
+.textLayer span {
+  font-feature-settings: "liga" 1, "calt" 1;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+}
+.textLayer span {
+  width: auto !important;
+  max-width: none !important;
+  letter-spacing: 0 !important;
+  word-spacing: normal !important;
+  font-feature-settings: "liga" 1, "calt" 1;
+  text-rendering: optimizeLegibility;
+  font-kerning: normal;
+}
+[dir="rtl"] .reader-surface,
+[dir="rtl"] .reader-prose,
+[dir="rtl"] .epub-rich,
+:lang(ar).reader-surface,
+:lang(ar) .reader-surface,
+:lang(ar).reader-prose,
+:lang(ar) .reader-prose,
+:lang(ar).epub-rich,
+:lang(ar) .epub-rich {
+  font-family: "Amiri", "Cairo", "Noto Naskh Arabic", "Noto Sans Arabic", "Noto Kufi Arabic", "AE_AlArabiya", "Geeza Pro", Tahoma, serif;
 }
 
 /* Font scale (A- / A+ toolbar) */
@@ -1062,7 +1323,6 @@ body:is(.high-contrast, .comfort-dark) .reader-thumb-card[data-active="true"] {
 .reader-prose.accessible-mode {
   font-size: calc(26px * var(--reader-scale, 1) * var(--folio-font-scale, 1));
   line-height: 2.25;
-  letter-spacing: 0.01em;
 }
 
 /* PDF visual canvas + EPUB rich HTML */
@@ -1103,7 +1363,7 @@ body:is(.high-contrast, .comfort-dark) .reader-thumb-card[data-active="true"] {
 .epub-rich h4,
 .epub-rich h5,
 .epub-rich h6 {
-  font-family: "Cairo", sans-serif;
+  font-family: "Cairo", "Noto Sans Arabic", "Noto Naskh Arabic", "Geeza Pro", Tahoma, sans-serif;
   line-height: 1.45;
   margin-block: 1.25em 0.5em;
   color: inherit;
@@ -1147,7 +1407,7 @@ body:is(.high-contrast, .comfort-dark) .reader-thumb-card[data-active="true"] {
 }
 .epub-rich pre,
 .epub-rich code {
-  font-family: "Source Code Pro", monospace;
+  font-family: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.9em;
 }
 .epub-rich pre {

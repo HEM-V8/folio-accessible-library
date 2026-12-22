@@ -1,8 +1,13 @@
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
 
 function resolvePdfjsAssetBaseUrl() {
-  const baseUrl = import.meta.env?.BASE_URL || '/'
-  return `${String(baseUrl).replace(/\/?$/, '/')}pdfjs/`
+  if (import.meta.env.DEV) {
+    const baseUrl = import.meta.env.BASE_URL || '/'
+    const normalizedBase = String(baseUrl).replace(/\/?$/, '/')
+    return new URL(`${normalizedBase}pdfjs/`, window.location.origin).href
+  }
+  const relativePdfjsDir = '../pdfjs/'
+  return new URL(relativePdfjsDir, import.meta.url).href
 }
 
 const PDFJS_ASSET_BASE_URL = resolvePdfjsAssetBaseUrl()
@@ -18,7 +23,7 @@ export const MANDATORY_PDF_LOADER_OPTIONS = Object.freeze({
   cMapUrl: PDFJS_ASSET_URLS.cmaps,
   cMapPacked: true,
   standardFontDataUrl: PDFJS_ASSET_URLS.standardFonts,
-  useSystemFonts: false,
+  useSystemFonts: true,
   disableFontFace: false,
   wasmUrl: PDFJS_ASSET_URLS.wasm,
   iccUrl: PDFJS_ASSET_URLS.iccs,

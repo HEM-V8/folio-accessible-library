@@ -364,6 +364,51 @@ router.post('/upload', handleBookFiles, async (req, res) => {
   })
 })
 
+router.post('/batch-delete', (req, res) => {
+  const rawIds = req.body?.ids
+  if (!Array.isArray(rawIds) || rawIds.length === 0) {
+    return res.status(400).json({
+      error: 'ids must be a non-empty array of positive integer book ids',
+    })
+  }
+
+  const ids = []
+  const seen = new Set()
+  for (const rawId of rawIds) {
+    const id = Number(rawId)
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        error: 'ids must be a non-empty array of positive integer book ids',
+      })
+    }
+    if (!seen.has(id)) {
+      seen.add(id)
+      ids.push(id)
+    }
+  }
+
+  const deleteBook = db.prepare('DELETE FROM books WHERE id = ?')
+  const removeBooks = db.transaction((bookIds) => {
+    const removedIds = []
+    const missingIds = []
+    for (const id of bookIds) {
+      const result = deleteBook.run(id)
+      if (result.changes > 0) removedIds.push(id)
+      else missingIds.push(id)
+    }
+    return { removedIds, missingIds }
+  })
+
+  const { removedIds, missingIds } = removeBooks(ids)
+  return res.json({
+    success: true,
+    removedIds,
+    removedCount: removedIds.length,
+    missingIds,
+    filesDeleted: false,
+  })
+})
+
 router.get('/:id/content', async (req, res) => {
   const id = Number(req.params.id)
   if (!Number.isInteger(id) || id <= 0) {
@@ -439,6 +484,28 @@ router.get('/:id', (req, res) => {
   const book = readBookJsonById(id)
   if (!book) return res.status(404).json({ error: 'Book not found' })
   return res.json(book)
+})
+
+router.delete('/:id', (req, res) => {
+  const id = Number(req.params.id)
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: 'Invalid book id' })
+  }
+
+  const removeBook = db.transaction(() =>
+    db.prepare('DELETE FROM books WHERE id = ?').run(id),
+  )
+  const result = removeBook()
+  if (result.changes === 0) {
+    return res.status(404).json({ error: 'Book not found' })
+  }
+
+  return res.json({
+    success: true,
+    removedIds: [id],
+    removedCount: 1,
+    filesDeleted: false,
+  })
 })
 
 router.patch('/:id', (req, res) => {

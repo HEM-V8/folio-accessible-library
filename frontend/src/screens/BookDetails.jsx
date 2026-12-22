@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import AppIcon from '../components/AppIcon'
 import { useLibrary } from '../context/LibraryContext'
 
 const TTS_LANG = { ar: 'ar-SA', fr: 'fr-FR', en: 'en-US' }
@@ -93,9 +94,7 @@ export default function BookDetails() {
             to="/"
             className="arch-outline-btn inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-5 py-2 rounded-full font-label text-label-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
-            <span className="material-symbols-outlined" style={{ fontSize: '20px' }} aria-hidden="true">
-              arrow_forward
-            </span>
+            <AppIcon name="arrow_forward" size={20} />
             العودة إلى المكتبة
           </Link>
 
@@ -148,34 +147,24 @@ export default function BookDetails() {
               <span
                 className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full font-mono text-mono-badge ${languageBadge}`}
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
-                  translate
-                </span>
+                <AppIcon name="translate" size={16} />
                 [{book.language.toUpperCase()}]
               </span>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge">
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
-                  book
-                </span>
+                <AppIcon name="book" size={16} />
                 {book.format}
               </span>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge tabular-nums">
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
-                  hard_drive
-                </span>
+                <AppIcon name="hard_drive" size={16} />
                 {book.fileSize}
               </span>
               <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge tabular-nums">
-                <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
-                  pages
-                </span>
+                <AppIcon name="pages" size={16} />
                 {totalPages} صفحة
               </span>
               {book.year ? (
                 <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-surface-card border border-surface-container-high arch-ink font-mono text-mono-badge tabular-nums">
-                  <span className="material-symbols-outlined" style={{ fontSize: '16px' }} aria-hidden="true">
-                    calendar_month
-                  </span>
+                  <AppIcon name="calendar_month" size={16} />
                   {book.year}
                 </span>
               ) : null}
@@ -213,9 +202,7 @@ export default function BookDetails() {
                 aria-live="polite"
                 className="bg-primary-container text-on-primary-container border border-primary/30 rounded-md px-gutter-lg py-gutter-md flex items-center gap-gutter-sm"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-                  info
-                </span>
+                <AppIcon name="info" size={24} />
                 <p className="font-body text-body-lg">{statusMessage}</p>
               </div>
             ) : null}
@@ -226,9 +213,7 @@ export default function BookDetails() {
                 onClick={() => navigate(`/reader/${book.id}`)}
                 className="arch-teal-btn inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-                  menu_book
-                </span>
+                <AppIcon name="menu_book" size={24} />
                 {progress > 0 ? 'متابعة القراءة' : 'اقرأ الآن'}
               </button>
 
@@ -238,9 +223,7 @@ export default function BookDetails() {
                 onClick={toggleReadAloud}
                 className="arch-tinted-btn inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '24px' }} aria-hidden="true">
-                  {isSpeaking ? 'pause_circle' : 'volume_up'}
-                </span>
+                <AppIcon name={isSpeaking ? 'pause_circle' : 'volume_up'} size={24} />
                 {isSpeaking ? 'إيقاف الاستماع الصوتي' : 'استماع صوتي (TTS)'}
               </button>
 
@@ -249,9 +232,7 @@ export default function BookDetails() {
                 onClick={() => setStatusMessage('وضع تعديل البيانات جاهز — اختر أي حقل لتحديثه.')}
                 className="arch-outline-btn inline-flex items-center justify-center gap-gutter-sm min-h-[52px] px-gutter-lg py-3 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
-                <span className="material-symbols-outlined" style={{ fontSize: '22px' }} aria-hidden="true">
-                  edit
-                </span>
+                <AppIcon name="edit" size={22} />
                 تعديل البيانات
               </button>
             </div>

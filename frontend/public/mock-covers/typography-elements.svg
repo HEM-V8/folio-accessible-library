@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="600" viewBox="0 0 400 600" role="img" aria-labelledby="title desc">
+  <title id="title">Typographic specimen on paper</title>
+  <desc id="desc">Oversized serif letterforms sit on a measured baseline grid in cream, black, and vermilion.</desc>
+  <defs>
+    <pattern id="baseline" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M0 39.5 H40" fill="none" stroke="#2A2622" stroke-width="1" opacity="0.13"/>
+    </pattern>
+  </defs>
+  <rect width="400" height="600" fill="#F3EBDD"/>
+  <rect width="400" height="600" fill="url(#baseline)"/>
+  <rect x="48" y="64" width="8" height="472" fill="#A63E2C"/>
+  <rect x="76" y="64" width="2" height="472" fill="#2A2622" opacity="0.4"/>
+  <text x="94" y="328" font-family="Georgia, 'Times New Roman', serif" font-size="248" font-weight="700" fill="#24211E">A</text>
+  <text x="208" y="458" font-family="Georgia, 'Times New Roman', serif" font-size="206" font-style="italic" fill="none" stroke="#24211E" stroke-width="3">g</text>
+  <rect x="98" y="500" width="226" height="3" fill="#24211E"/>
+  <rect x="98" y="512" width="138" height="3" fill="#A63E2C"/>
+  <circle cx="310" cy="136" r="34" fill="#D8A255"/>
+  <path d="M310 102 V170 M276 136 H344" stroke="#F3EBDD" stroke-width="5"/>
+  <g fill="#24211E" opacity="0.72">
+    <rect x="98" y="534" width="34" height="8"/>
+    <rect x="142" y="534" width="52" height="8"/>
+    <rect x="204" y="534" width="18" height="8"/>
+    <rect x="232" y="534" width="76" height="8"/>
+  </g>
+  <rect x="28" y="28" width="344" height="544" rx="4" fill="none" stroke="#2A2622" stroke-width="1.2" opacity="0.25"/>
+</svg>
