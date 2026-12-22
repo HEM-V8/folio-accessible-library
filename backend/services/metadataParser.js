@@ -174,10 +174,14 @@ export function detectLanguage(rawLanguage, ...texts) {
   return raw || 'en'
 }
 
+const UPLOAD_FILENAME_PREFIX_RE =
+  /^\d+-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-/i
+
 function filenameMetadata(filePath) {
   const base = path.basename(filePath, path.extname(filePath))
   const cleaned = cleanText(
     base
+      .replace(UPLOAD_FILENAME_PREFIX_RE, '')
       .replace(/\[[^\]]*\]/g, ' ')
       .replace(/\([^)]*(?:z-lib|libgen|anna|download|epub|pdf|mobi)[^)]*\)/gi, ' ')
       .replace(/\s*[([{]\s*(?:19|20)\d{2}\s*[)\]}]/g, ' ')
