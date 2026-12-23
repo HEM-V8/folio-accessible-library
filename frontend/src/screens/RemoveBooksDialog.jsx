@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import AppIcon from '../components/AppIcon'
 import { useLibrary } from '../context/LibraryContext'
+import { formatBookTitle } from '../utils/bookTitle'
 import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 const actionButton =
@@ -112,7 +113,7 @@ function RemoveBooksDialogPanel({ books, closeRemoveConfirm }) {
               >
                 {isBatch
                   ? `سيتم إزالة ${formatBookCount(books.length)} من مكتبتك.`
-                  : `سيتم إزالة كتاب «${singleBook.title || 'كتاب بلا عنوان'}» من مكتبتك.`}
+                  : `سيتم إزالة كتاب «${formatBookTitle(singleBook.title) || 'كتاب بلا عنوان'}» من مكتبتك.`}
               </p>
             </div>
           </div>
@@ -143,7 +144,7 @@ function RemoveBooksDialogPanel({ books, closeRemoveConfirm }) {
                     book.language === 'ar' ? 'lang-ar' : 'lang-latin'
                   }`}
                 >
-                  {book.title || 'كتاب بلا عنوان'}
+                  {formatBookTitle(book.title) || 'كتاب بلا عنوان'}
                 </li>
               ))}
               {books.length > 5 ? (
@@ -159,7 +160,7 @@ function RemoveBooksDialogPanel({ books, closeRemoveConfirm }) {
                 singleBook.language === 'ar' ? 'lang-ar' : 'lang-latin'
               }`}
             >
-              {singleBook.title || 'كتاب بلا عنوان'}
+              {formatBookTitle(singleBook.title) || 'كتاب بلا عنوان'}
             </p>
           )}
         </div>

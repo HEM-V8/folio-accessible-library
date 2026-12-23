@@ -49,6 +49,7 @@ function PopoverSwitch({ id, label, checked, onToggle }) {
 export default function AccessibilityPopover({
   id = 'folio-a11y-popover',
   onAnnounce,
+  triggerClassName = 'arch-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary',
 }) {
   const {
     fontScale,
@@ -99,7 +100,7 @@ export default function AccessibilityPopover({
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((prev) => !prev)}
-        className="arch-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className={triggerClassName}
       >
         <AppIcon name="tune" size={22} />
       </button>

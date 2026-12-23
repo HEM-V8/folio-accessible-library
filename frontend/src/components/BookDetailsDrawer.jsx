@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AppIcon from './AppIcon'
 import { useLibrary } from '../context/LibraryContext'
+import { formatBookTitle } from '../utils/bookTitle'
 import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 const LANGUAGE_LABELS = {
@@ -61,7 +62,7 @@ function DrawerPanel({
   const [isSpeaking, setIsSpeaking] = useState(false)
   const [statusMessage, setStatusMessage] = useState('')
   const [form, setForm] = useState(() => ({
-    title: book.title || '',
+    title: formatBookTitle(book.title) || '',
     author: book.author || '',
     language: book.language || 'ar',
     year: book.year ?? '',
@@ -101,7 +102,7 @@ function DrawerPanel({
     if (editing) titleInputRef.current?.focus()
   }, [editing])
 
-  const title = book.title || 'كتاب بلا عنوان'
+  const title = formatBookTitle(book.title) || 'كتاب بلا عنوان'
   const author = book.author || 'مؤلف غير معروف'
   const isRtl = book.language === 'ar'
   const progress = clampProgress(book.progress)
@@ -159,8 +160,8 @@ function DrawerPanel({
       return
     }
     const text = book.description
-      ? `${book.title}. ${book.description}`
-      : book.title
+      ? `${title}. ${book.description}`
+      : title
     const utterance = new SpeechSynthesisUtterance(text)
     utterance.lang = TTS_LANG[book.language] || 'ar-SA'
     utterance.onend = () => setIsSpeaking(false)

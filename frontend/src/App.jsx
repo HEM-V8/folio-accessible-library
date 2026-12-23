@@ -1,8 +1,10 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import BookDetailsDrawer from './components/BookDetailsDrawer'
 import FloatingActionBar from './components/FloatingActionBar'
 import Navbar from './components/Navbar'
+import Sidebar from './components/Sidebar'
+import { useLibrary } from './context/LibraryContext'
 import MoveToShelfModal from './screens/MoveToShelfModal'
 import RemoveBooksDialog from './screens/RemoveBooksDialog'
 import ScanFoldersModal from './screens/scan-folders-modal/ScanFoldersModal'
@@ -30,12 +32,38 @@ function LazyRoute({ children }) {
 }
 
 function LibraryLayout() {
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true)
+  const { isSelectionMode, announce } = useLibrary()
+
+  function handleCollapseSidebar() {
+    setIsSidebarOpen(false)
+    announce('تم إخفاء القائمة الجانبية.')
+    document.getElementById('tz-sidebar-toggle')?.focus()
+  }
+
+  function handleToggleSidebar() {
+    const nextOpen = !isSidebarOpen
+    setIsSidebarOpen(nextOpen)
+    announce(
+      nextOpen ? 'تم إظهار القائمة الجانبية.' : 'تم إخفاء القائمة الجانبية.',
+    )
+  }
+
   return (
-    <>
-      <Navbar />
-      <Outlet />
-      <FloatingActionBar />
-    </>
+    <div
+      dir="rtl"
+      className="tz-shell flex h-screen w-full overflow-hidden font-body antialiased selection:bg-primary selection:text-on-primary"
+    >
+      <Sidebar isOpen={isSidebarOpen} onCollapse={handleCollapseSidebar} />
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+        <Navbar
+          isSidebarOpen={isSidebarOpen}
+          onToggleSidebar={handleToggleSidebar}
+        />
+        <Outlet />
+      </div>
+      {!isSelectionMode ? <FloatingActionBar /> : null}
+    </div>
   )
 }
 

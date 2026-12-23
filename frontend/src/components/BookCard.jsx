@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AppIcon from './AppIcon'
 import { useLibrary } from '../context/LibraryContext'
+import { formatBookTitle } from '../utils/bookTitle'
 
 export default function BookCard({ book, onMove, onDetails, priority = false }) {
   const navigate = useNavigate()
@@ -9,17 +10,48 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
     announce,
     isBookSelected,
     toggleBookSelection,
-    isSelectionMode,
+    openRemoveConfirm,
   } = useLibrary()
   const [imageFailed, setImageFailed] = useState(false)
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const menuContainerRef = useRef(null)
+  const menuButtonRef = useRef(null)
 
   const progress =
     book.progress > 0 ? Math.min(100, Math.max(0, Number(book.progress))) : 0
   const isRtl = book.language === 'ar'
   const showCover = Boolean(book.cover) && !imageFailed
-  const title = book.title || 'كتاب بلا عنوان'
+  const title = formatBookTitle(book.title) || 'كتاب بلا عنوان'
   const author = book.author || 'مؤلف غير معروف'
   const isSelected = isBookSelected(book.id)
+
+  useEffect(() => {
+    if (!isMenuOpen) return undefined
+    function handlePointerDown(event) {
+      if (!menuContainerRef.current?.contains(event.target)) {
+        setIsMenuOpen(false)
+      }
+    }
+    function handleKeyDown(event) {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false)
+        menuButtonRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isMenuOpen])
+
+  useEffect(() => {
+    if (!isMenuOpen) return undefined
+    const firstItem = menuContainerRef.current?.querySelector('[role="menuitem"]')
+    firstItem?.focus()
+    return undefined
+  }, [isMenuOpen])
 
   function openReader() {
     announce(`جارٍ فتح كتاب «${title}» في القارئ.`)
@@ -35,140 +67,202 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
     )
   }
 
+  function handleDetailsClick() {
+    setIsMenuOpen(false)
+    onDetails?.(book)
+  }
+
+  function handleMoveClick() {
+    setIsMenuOpen(false)
+    onMove?.(book)
+  }
+
+  function handleRemoveClick() {
+    setIsMenuOpen(false)
+    openRemoveConfirm(book)
+  }
+
+  function handleMenuKeyDown(event) {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const items = Array.from(
+      menuContainerRef.current?.querySelectorAll('[role="menuitem"]') ?? [],
+    )
+    if (items.length === 0) return
+    event.preventDefault()
+    const currentIndex = items.indexOf(document.activeElement)
+    const direction = event.key === 'ArrowDown' ? 1 : -1
+    const nextIndex =
+      (currentIndex + direction + items.length) % items.length
+    items[nextIndex]?.focus()
+  }
+
   return (
     <article
-      className={`arch-grid-card h-full bg-surface-card rounded-md border border-surface-container-high shadow-[0_2px_6px_rgba(30,41,59,0.05)] hover:shadow-[0_16px_26px_rgba(30,41,59,0.11)] transition-all duration-state-change ease-state-change overflow-hidden flex flex-col group ${
+      className={`tz-book-card h-full p-3.5 flex flex-col justify-between gap-3 ${
         isSelected ? 'is-selected' : ''
       }`}
     >
-      <div className="relative aspect-[2/3] overflow-hidden bg-arch-oak-light">
-        <button
-          type="button"
-          onClick={openReader}
-          aria-label={`اقرأ «${title}»${author ? ` للمؤلف ${author}` : ''} — ${progress}% مكتمل`}
-          className="block w-full h-full text-right focus-visible:outline focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-primary"
-        >
-          {showCover ? (
-            <img
-              src={book.cover}
-              alt={`غلاف كتاب ${title}`}
-              loading={priority ? 'eager' : 'lazy'}
-              decoding="async"
-              fetchPriority={priority ? 'high' : undefined}
-              onError={() => setImageFailed(true)}
-              className="archive-photo w-full h-full object-cover"
-            />
-          ) : (
-            <span
-              className="archive-photo w-full h-full flex flex-col items-center justify-center text-center p-3 bg-gradient-to-br from-arch-oak-light via-surface-container-low to-arch-oak-light"
-              aria-hidden="true"
-            >
-              <span className="font-headline text-display-sm text-secondary/70">
-                {title.trim().charAt(0)}
-              </span>
-              <span className="font-label text-label-sm arch-ink-muted mt-1">
-                {book.format}
-              </span>
-            </span>
-          )}
-        </button>
-
-        <span className="absolute top-2 right-2 inline-flex items-center px-2 py-0.5 rounded-full bg-surface-card/95 arch-ink font-label text-label-sm border border-surface-container-high pointer-events-none">
-          {book.format}
-        </span>
-
-        {progress > 0 ? (
-          <span className="absolute bottom-0 right-0 left-0 h-1.5 bg-black/40 pointer-events-none">
-            <span
-              className="block h-full bg-arch-teal"
-              style={{ width: `${progress}%` }}
-            />
-          </span>
-        ) : null}
-
-        <button
-          type="button"
-          aria-label={`خيارات كتاب ${title}`}
-          aria-haspopup="dialog"
-          onClick={() => onDetails?.(book)}
-          className="arch-more-btn absolute top-2 left-2 min-w-[48px] min-h-[48px] rounded-full flex items-center justify-center bg-surface-card/95 arch-ink hover:bg-primary hover:text-on-primary transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <AppIcon name="more_horiz" size={22} />
-        </button>
-
-        <label
-          className={`arch-select-control ${
-            isSelectionMode ? 'is-visible' : ''
-          } ${isSelected ? 'is-checked' : ''} absolute bottom-3 right-2 z-10 inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full cursor-pointer focus-within:outline focus-within:outline-4 focus-within:outline-offset-2 focus-within:outline-primary`}
-        >
-          <input
-            type="checkbox"
-            checked={isSelected}
-            onChange={handleToggleSelection}
-            aria-label={
-              isSelected
-                ? `إلغاء تحديد كتاب ${title}`
-                : `تحديد كتاب ${title}`
-            }
-            className="sr-only"
-          />
-          <span
-            aria-hidden="true"
-            className={`w-11 h-11 rounded-full flex items-center justify-center border-2 shadow-[0_4px_12px_rgba(15,23,42,0.18)] transition-colors duration-state-change ease-state-change ${
-              isSelected
-                ? 'bg-primary text-on-primary border-primary'
-                : 'bg-surface-card/95 arch-ink border-surface-container-high'
-            }`}
+      <div className="flex flex-col gap-3">
+        <div className="relative w-full aspect-[2/3] rounded-md overflow-hidden bg-surface-container">
+          <button
+            type="button"
+            onClick={openReader}
+            aria-label={`اقرأ «${title}»${author ? ` للمؤلف ${author}` : ''} — ${progress}% مكتمل`}
+            className="block w-full h-full focus-visible:outline focus-visible:outline-4 focus-visible:-outline-offset-4 focus-visible:outline-primary"
           >
-            {isSelected ? (
-              <AppIcon name="check_circle" size={26} />
+            {showCover ? (
+              <img
+                src={book.cover}
+                alt={`غلاف كتاب ${title}`}
+                loading={priority ? 'eager' : 'lazy'}
+                decoding="async"
+                fetchPriority={priority ? 'high' : undefined}
+                onError={() => setImageFailed(true)}
+                className="w-full h-full object-cover"
+              />
             ) : (
-              <span className="w-5 h-5 rounded-sm border-2 border-current" />
+              <span
+                className="w-full h-full flex flex-col items-center justify-center text-center p-3 bg-surface-container"
+                aria-hidden="true"
+              >
+                <span className="font-headline text-display-lg-mobile tz-muted">
+                  {title.trim().charAt(0)}
+                </span>
+                <span className="font-label text-label-md tz-muted mt-1">
+                  {book.format}
+                </span>
+              </span>
             )}
-          </span>
-        </label>
-      </div>
+          </button>
 
-      <div className="p-3 pt-2.5 flex flex-col flex-1 gap-1">
-        <h3
-          dir={isRtl ? 'rtl' : 'ltr'}
-          className={`font-title text-title-sm arch-ink leading-snug line-clamp-2 ${
-            isRtl ? 'lang-ar' : 'lang-latin'
-          }`}
-        >
-          {title}
-        </h3>
-        <p
-          dir={isRtl ? 'rtl' : 'ltr'}
-          className={`font-body text-label-sm arch-ink-muted truncate ${
-            isRtl ? 'lang-ar' : 'lang-latin'
-          }`}
-        >
-          {author}
-        </p>
-
-        <div className="mt-auto pt-2 flex items-center justify-between gap-2">
-          <span className="font-mono text-mono-badge arch-ink-muted tabular-nums">
-            {progress}%
+          <span className="pointer-events-none absolute top-2.5 right-2.5 px-2 py-0.5 rounded-sm bg-surface-card/95 text-on-surface border border-surface-container-high font-mono text-mono-badge shadow-sm">
+            {book.format}
           </span>
-          <div className="flex items-center gap-1">
+
+          <label className="tz-card-check-wrap absolute top-0 left-0 w-12 h-12 min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer">
+            <input
+              type="checkbox"
+              checked={isSelected}
+              onChange={handleToggleSelection}
+              aria-label={
+                isSelected
+                  ? `إلغاء تحديد كتاب ${title}`
+                  : `تحديد كتاب ${title}`
+              }
+              className="tz-card-checkbox w-5 h-5 rounded border-2 border-outline bg-surface-card text-primary accent-primary focus:ring-2 focus:ring-primary cursor-pointer shadow-sm"
+            />
+          </label>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <h2
+            dir={isRtl ? 'rtl' : 'ltr'}
+            className="font-title text-title-md tz-ink clamp-2"
+          >
             <button
               type="button"
               onClick={openReader}
-              aria-label={`اقرأ ${title}`}
-              className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full text-primary hover:bg-primary-container transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+              className="text-start hover:text-primary transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary rounded-sm"
             >
-              <AppIcon name="menu_book" size={22} />
+              {title}
             </button>
-            <button
-              type="button"
-              onClick={() => onMove?.(book)}
-              aria-label={`نقل «${title}» إلى رف`}
-              className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full arch-ink-muted hover:bg-surface-container hover:text-primary transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
-            >
-              <AppIcon name="swap_horiz" size={22} />
-            </button>
+          </h2>
+          <p
+            dir={isRtl ? 'rtl' : 'ltr'}
+            className="font-body text-body-md tz-muted clamp-1"
+          >
+            {author}
+          </p>
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-2.5">
+        <div className="flex items-center gap-2">
+          <div className="flex-1 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+            <div
+              className="h-full rounded-full tz-teal-btn"
+              style={{ width: `${progress}%` }}
+            />
           </div>
+          {progress > 0 ? (
+            <span className="font-mono text-mono-badge tz-muted">
+              {progress}%
+            </span>
+          ) : null}
+        </div>
+
+        <div
+          ref={menuContainerRef}
+          className="relative pt-2 border-t border-surface-container-high flex items-center justify-between gap-2"
+        >
+          <button
+            type="button"
+            onClick={openReader}
+            aria-label={`اقرأ ${title}`}
+            className="group -my-1 inline-flex items-center min-h-[48px] rounded-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center gap-1.5 h-10 px-2 rounded-md font-label text-label-md tz-teal-text group-hover:bg-surface-container transition-colors"
+            >
+              <AppIcon name="menu_book" size={18} />
+              <span>قراءة</span>
+            </span>
+          </button>
+
+          <button
+            ref={menuButtonRef}
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={isMenuOpen}
+            aria-label={`خيارات كتاب ${title}`}
+            onClick={() => setIsMenuOpen((open) => !open)}
+            className="group -mx-1 -my-1 inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+          >
+            <span
+              aria-hidden="true"
+              className="inline-flex items-center justify-center w-10 h-10 rounded-full tz-muted group-hover:text-primary group-hover:bg-surface-container transition-colors"
+            >
+              <AppIcon name="more_horiz" size={20} />
+            </span>
+          </button>
+
+          {isMenuOpen ? (
+            <div
+              role="menu"
+              aria-label={`خيارات كتاب ${title}`}
+              onKeyDown={handleMenuKeyDown}
+              className="tz-card-menu absolute bottom-12 left-0 z-30 w-44 rounded-md bg-surface-card border border-surface-container-high shadow-lg p-1.5 flex flex-col gap-1"
+            >
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleDetailsClick}
+                className="tz-nav-item w-full flex items-center gap-2.5 px-3 min-h-[44px] font-label text-label-md text-right cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+              >
+                <AppIcon name="info" size={18} />
+                <span>تفاصيل</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleMoveClick}
+                className="tz-nav-item w-full flex items-center gap-2.5 px-3 min-h-[44px] font-label text-label-md text-right cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+              >
+                <AppIcon name="shelves" size={18} />
+                <span>نقل إلى رف</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleRemoveClick}
+                className="tz-danger-text w-full rounded-md flex items-center gap-2.5 px-3 min-h-[44px] font-label text-label-md text-right hover:bg-surface-container transition-colors cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+              >
+                <AppIcon name="delete_outline" size={18} />
+                <span>إزالة</span>
+              </button>
+            </div>
+          ) : null}
         </div>
       </div>
     </article>
