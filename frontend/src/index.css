@@ -1076,6 +1076,18 @@ body.high-contrast .rpdf-shell {
   border-color: var(--rpdf-accent);
   color: #ffffff;
 }
+.rpdf-toolbar .rpdf-tool-btn,
+.rpdf-toolbar .rpdf-pill-btn {
+  position: relative;
+  border-radius: var(--radius-lg);
+}
+.rpdf-toolbar .rpdf-tool-btn::before,
+.rpdf-toolbar .rpdf-pill-btn::before {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block: -6px;
+}
 
 .rpdf-tool-btn:focus-visible,
 .rpdf-pill-btn:focus-visible,
@@ -1132,6 +1144,10 @@ body.high-contrast .rpdf-shell {
   box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
 }
 .rpdf-search-card .rpdf-input {
+  height: 40px;
+  min-height: 40px;
+  padding-inline-start: 2.25rem;
+  padding-inline-end: 0.75rem;
   background-color: var(--rpdf-canvas);
   color: var(--rpdf-ink);
 }
@@ -1616,14 +1632,19 @@ body:is(.high-contrast, .comfort-dark) .reader-thumb-card[data-active="true"] {
   line-height: 2.25;
 }
 
-/* PDF visual canvas + EPUB rich HTML */
-.reader-canvas-wrap {
-  max-width: 100%;
-  max-height: calc(100vh - 140px);
-  overflow: auto;
-  scroll-behavior: smooth;
+/* Continuous PDF page stack + EPUB rich HTML */
+.rpdf-stack-sheet {
+  overflow-x: auto;
+  overflow-y: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+.rpdf-stack-page-placeholder {
+  display: block;
+  width: 100%;
+  border-radius: 2px;
+  background-color: #ffffff;
+  box-shadow: inset 0 0 0 1px rgba(30, 41, 59, 0.08);
 }
 .epub-rich {
   max-width: 100%;

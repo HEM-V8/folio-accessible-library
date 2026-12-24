@@ -9,6 +9,31 @@ const pillButton =
 const iconButton =
   'inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
 
+const VOICE_LOCALE_BY_LANG = {
+  ar: 'ar-SA',
+  fr: 'fr-FR',
+  en: 'en-US',
+}
+
+const VOICE_ERROR_MESSAGES = {
+  'audio-capture': 'لم يُعثر على ميكروفون متاح. وصّل ميكروفونًا أو اكتب في حقل البحث.',
+  'language-not-supported': 'لغة البحث الصوتي غير مدعومة على هذا الجهاز. يمكنك الكتابة في حقل البحث.',
+  network: 'تعذّر الاتصال بخدمة التعرّف على الكلام، وقد يكون الجهاز دون اتصال. يمكنك الكتابة في حقل البحث.',
+  'no-speech': 'لم يُسمع أي كلام. أعد المحاولة وتحدّث بوضوح، أو اكتب في حقل البحث.',
+  'not-allowed': 'إذن الميكروفون مرفوض. اسمح للميكروفون من إعدادات النظام أو المتصفح ثم أعد المحاولة، أو اكتب في حقل البحث.',
+  'service-not-allowed': 'خدمة التعرّف على الكلام غير مسموح بها على هذا الجهاز. يمكنك الكتابة في حقل البحث.',
+}
+
+const VOICE_SEARCH_FALLBACK_ERROR =
+  'تعذّر بدء البحث الصوتي على هذا الجهاز. تحقّق من إذن الميكروفون أو اكتب في حقل البحث.'
+
+function resolveVoiceLocale() {
+  const primaryLanguage = (document.documentElement.lang || 'ar')
+    .split('-')[0]
+    .toLowerCase()
+  return VOICE_LOCALE_BY_LANG[primaryLanguage] || 'ar-SA'
+}
+
 export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
   const {
     searchQuery,
@@ -35,30 +60,58 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
       announce('البحث الصوتي غير مدعوم في هذا المتصفح. يمكنك الكتابة في حقل البحث.')
       return
     }
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop()
+    if (recognitionRef.current) {
+      const activeRecognition = recognitionRef.current
+      recognitionRef.current = null
       setIsListening(false)
+      try {
+        activeRecognition.stop()
+      } catch {
+        activeRecognition.abort?.()
+      }
       announce('تم إيقاف البحث الصوتي.')
       return
     }
     const recognition = new SpeechRecognition()
-    recognition.lang = 'ar-SA'
+    recognition.lang = resolveVoiceLocale()
     recognition.interimResults = false
     recognition.maxAlternatives = 1
+    recognition.onstart = () => {
+      if (recognitionRef.current !== recognition) return
+      setIsListening(true)
+      announce('البحث الصوتي قيد الاستماع. انطق عنوان الكتاب أو اسم المؤلف.')
+    }
     recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript
+      if (recognitionRef.current !== recognition) return
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim()
+      if (!transcript) {
+        announce('لم يُسمع أي كلام. أعد المحاولة أو اكتب في حقل البحث.')
+        return
+      }
       setSearchQuery(transcript)
       announce(`تم البحث صوتيًا عن: «${transcript}».`)
     }
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition || event.error === 'aborted') return
+      recognitionRef.current = null
       setIsListening(false)
-      announce('تعذّر بدء البحث الصوتي. تحقّق من إذن الميكروفون.')
+      announce(VOICE_ERROR_MESSAGES[event.error] || VOICE_SEARCH_FALLBACK_ERROR)
     }
-    recognition.onend = () => setIsListening(false)
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return
+      recognitionRef.current = null
+      setIsListening(false)
+    }
     recognitionRef.current = recognition
-    recognition.start()
     setIsListening(true)
-    announce('البحث الصوتي قيد الاستماع. انطق عنوان الكتاب أو اسم المؤلف.')
+    announce('جارٍ بدء البحث الصوتي...')
+    try {
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setIsListening(false)
+      announce(VOICE_SEARCH_FALLBACK_ERROR)
+    }
   }
 
   function handleClearSearch() {

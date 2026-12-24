@@ -6,9 +6,12 @@ import { useLibrary } from "../context/LibraryContext";
 import ReaderSidebar from "../components/ReaderSidebar";
 import usePdfOutline from "../hooks/usePdfOutline";
 import usePdfRenderer, { DEFAULT_PDF_ZOOM } from "../hooks/usePdfRenderer";
-import useTextToSpeech from "../hooks/useTextToSpeech";
 import { API_ORIGIN, fetchBookContent, getBookFileUrl } from "../services/api";
 import { formatBookTitle } from "../utils/bookTitle";
+import {
+  isRenderCancellation,
+  renderPageToCanvas,
+} from "../utils/hof/renderPageToCanvas";
 import { useKeyboardNavigation } from "../utils/hof/withKeyboardNavigation";
 
 const BOOK_CONTENT = {
@@ -19,8 +22,6 @@ const BOOK_CONTENT = {
     alignClass: "text-right",
     badgeText: "[AR] RTL — Amiri",
     badgeClasses: "bg-badge-ar-bg text-badge-ar-text border-badge-ar-border",
-    ttsText: "استمع بالعربية",
-    ttsLang: "ar-SA",
     chapter: "الفصل الأول: موكب في إيرهنرانغ",
     paragraphs: [
       "سأروي حكايتي كما لو كنت أقف على عتبة فصل الشتاء الطويل، حين تكسو الثلوج البيضاء أسطح مدينة إيرهنرانغ الحجرية وتصمت الرياح الباردة فوق الميناء القديم. لم يكن وصولي إلى هذا العالم سهلاً، فقد استغرق الأمر شهورًا من التأمل والإنصات قبل أن أبدأ بفهم إيقاع الحياة هنا.",
@@ -42,8 +43,6 @@ const BOOK_CONTENT = {
     badgeText: "[FR] LTR — Merriweather",
     badgeClasses:
       "bg-badge-latin-bg text-badge-latin-text border-badge-latin-border",
-    ttsText: "Écouter en français",
-    ttsLang: "fr-FR",
     chapter: "Chapitre 1 : Une parade à Erhenrang",
     paragraphs: [
       "Je vais faire mon rapport comme si je me tenais sur le seuil du long hiver, alors que la neige blanche recouvre les toits de pierre d’Erhenrang et que le vent glacé s’apaise au-dessus du vieux port. Mon arrivée sur ce monde ne fut pas simple ; il me fallut des mois d’écoute avant d’en saisir le rythme.",
@@ -65,8 +64,6 @@ const BOOK_CONTENT = {
     badgeText: "[EN] LTR — Merriweather",
     badgeClasses:
       "bg-badge-latin-bg text-badge-latin-text border-badge-latin-border",
-    ttsText: "Listen in English",
-    ttsLang: "en-US",
     chapter: "Chapter 1: A Parade in Erhenrang",
     paragraphs: [
       "I shall make my report as if I stood at the threshold of the long winter, when white snow settles across the stone rooftops of Erhenrang and the cold wind grows quiet above the old harbor. My arrival on this world was never simple; it took months of patient listening before I understood its rhythm.",
@@ -95,11 +92,19 @@ const MAX_SEARCH_RESULTS = 500;
 
 const ZOOM_PRESETS = [50, 75, 100, 125, 150, 200];
 
+const PDF_RENDER_WINDOW_RADIUS = 1;
+const PDF_SCROLL_OFFSET = 60;
+const PDF_SCROLL_SUPPRESSION_MS = 1400;
+const DEFAULT_PAGE_ASPECT = 1 / 1.414;
+
 const RPDF_TOOL_BTN =
-  "rpdf-tool-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] px-2 rounded-md shrink-0 whitespace-nowrap";
+  "rpdf-tool-btn inline-flex items-center justify-center h-9 min-w-[48px] rounded-lg px-3 font-label text-[13px] font-semibold shrink-0 whitespace-nowrap";
 
 const RPDF_PILL_BTN =
-  "rpdf-pill-btn inline-flex items-center justify-center gap-2 min-h-[48px] px-3 rounded-full font-label text-label-md shrink-0 whitespace-nowrap";
+  "rpdf-pill-btn inline-flex items-center justify-center gap-2 h-9 min-w-[48px] rounded-lg px-3 font-label text-[13px] font-semibold shrink-0 whitespace-nowrap";
+
+const RPDF_SEARCH_BTN =
+  "rpdf-tool-btn inline-flex items-center justify-center h-10 w-10 min-h-0 min-w-0 shrink-0 rounded-md";
 
 function absolutizeCoverUrls(doc) {
   const origin = API_ORIGIN.replace(/\/$/, "");
@@ -155,6 +160,94 @@ function clampPage(page, total) {
   const max = Math.max(1, Number(total) || 1);
   const value = Math.round(Number(page) || 1);
   return Math.min(max, Math.max(1, value));
+}
+
+function resolveScrollBehavior(behavior) {
+  if (behavior !== "smooth") return behavior;
+  return typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+}
+
+function PdfStackPage({
+  pdfDoc,
+  pageNumber,
+  totalPages,
+  availableWidth,
+  zoom,
+  pageAspect,
+  placeholderWidth,
+  bookTitle,
+}) {
+  const canvasRef = useRef(null);
+  const [isRendered, setIsRendered] = useState(false);
+  const [renderError, setRenderError] = useState(false);
+
+  useEffect(() => {
+    if (!pdfDoc || availableWidth <= 0) return undefined;
+    let cancelled = false;
+    const controller = new AbortController();
+
+    async function renderStackPage() {
+      setRenderError(false);
+      try {
+        const page = await pdfDoc.getPage(pageNumber);
+        if (cancelled || controller.signal.aborted) return;
+        const baseViewport = page.getViewport({ scale: 1 });
+        const fitToWidthScale = availableWidth / baseViewport.width;
+        const scale = Math.max(0.4, fitToWidthScale * zoom);
+        const canvas = canvasRef.current;
+        if (!canvas || cancelled || controller.signal.aborted) return;
+        await renderPageToCanvas(page, canvas, {
+          scale,
+          dpr: globalThis.devicePixelRatio || 1,
+          signal: controller.signal,
+        });
+        if (!cancelled) setIsRendered(true);
+      } catch (error) {
+        if (!cancelled && !isRenderCancellation(error)) {
+          setIsRendered(false);
+          setRenderError(true);
+        }
+      }
+    }
+
+    renderStackPage();
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [availableWidth, pageNumber, pdfDoc, zoom]);
+
+  return (
+    <>
+      {!isRendered && !renderError ? (
+        <div aria-hidden="true" className="flex w-full justify-center">
+          <div
+            className="rpdf-stack-page-placeholder"
+            style={{ width: placeholderWidth, aspectRatio: String(pageAspect) }}
+          />
+        </div>
+      ) : null}
+      {renderError ? (
+        <p
+          role="status"
+          className="rpdf-page-muted py-8 text-center font-body text-body-lg"
+        >
+          تعذّر عرض الصفحة {pageNumber}.
+        </p>
+      ) : null}
+      <canvas
+        ref={canvasRef}
+        dir="ltr"
+        role="img"
+        aria-label={`صفحة ${pageNumber} من ${totalPages} من كتاب ${bookTitle}`}
+        className="rpdf-stack-canvas mx-auto block shrink-0 rounded-sm bg-white"
+        style={{ display: isRendered ? "block" : "none" }}
+      />
+    </>
+  );
 }
 
 export default function EbookReader() {
@@ -243,17 +336,22 @@ function ReaderContent({ book }) {
   const [pageDraft, setPageDraft] = useState(null);
   const [liveMessage, setLiveMessage] = useState("");
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [stackWidth, setStackWidth] = useState(0);
+  const [pdfPageAspect, setPdfPageAspect] = useState(DEFAULT_PAGE_ASPECT);
 
   const fitWidth = zoomMode === "fit-width";
-  const canvasRef = useRef(null);
   const pageInputRef = useRef(null);
-  const canvasWrapRef = useRef(null);
+  const pageStackRef = useRef(null);
   const searchInputRef = useRef(null);
   const searchToggleRef = useRef(null);
   const scrollRatioRef = useRef(initialScrollRatio);
   const initialPageRef = useRef(savedPage);
   const initialProgressRef = useRef(Number(book.progress) || 0);
   const scrollTimerRef = useRef(null);
+  const currentPageRef = useRef(savedPage);
+  const programmaticTargetRef = useRef(null);
+  const programmaticScrollTimerRef = useRef(null);
+
   const latestRef = useRef({
     page: savedPage,
     total: 1,
@@ -286,8 +384,6 @@ function ReaderContent({ book }) {
     zoom,
     fitWidth,
     mode: pdfMode,
-    containerRef: canvasWrapRef,
-    canvasRef,
     onLoaded: handlePdfLoaded,
   });
 
@@ -298,11 +394,42 @@ function ReaderContent({ book }) {
       .pagePrefix,
   });
 
+  const scrollToStackPage = useCallback((page, behavior = "smooth") => {
+    const stack = pageStackRef.current;
+    if (!stack) return false;
+    const target = stack.querySelector(`[data-pdf-page="${page}"]`);
+    if (!target) return false;
+    const top =
+      target.getBoundingClientRect().top + window.scrollY - PDF_SCROLL_OFFSET;
+    window.scrollTo({
+      top: Math.max(0, top),
+      behavior: resolveScrollBehavior(behavior),
+    });
+    return true;
+  }, []);
+
   const chapters = useMemo(() => content?.chapters || [], [content]);
   const totalPages = isPdf
     ? Math.max(1, pdfNumPages || Number(book.pages) || chapters.length || 280)
     : Math.max(1, chapters.length || Number(book.pages) || 280);
   const clampedPage = clampPage(currentPage, totalPages);
+  const pdfPageNumbers = useMemo(
+    () =>
+      Array.from(
+        { length: Math.max(0, pdfNumPages || 0) },
+        (_, index) => index + 1,
+      ),
+    [pdfNumPages],
+  );
+  const stackFallbackWidth = stackWidth || 960;
+  const sheetOuterWidth = fitWidth
+    ? stackFallbackWidth
+    : Math.min(stackFallbackWidth, 720);
+  const pageAvailableWidth = Math.max(
+    280,
+    sheetOuterWidth - 26 - (fitWidth ? 0 : 8),
+  );
+  const placeholderWidth = `${Math.min(100, Math.max(40, zoom * 100))}%`;
   const hasRealContent = isPdf ? Boolean(pdfDoc) : chapters.length > 0;
   const activeLang = hasRealContent ? book.language : currentLang;
   const cfg = BOOK_CONTENT[activeLang] || BOOK_CONTENT.en;
@@ -358,16 +485,6 @@ function ReaderContent({ book }) {
     apiChapter,
     cfg.paragraphs,
   ]);
-
-  const readableText = parsedParagraphs.join(" ");
-
-  const tts = useTextToSpeech({
-    text: readableText,
-    lang: cfg.ttsLang,
-    rate: 1,
-    onEnd: () => setLiveMessage("تمت القراءة الصوتية."),
-    onError: () => setLiveMessage("تعذّرت القراءة الصوتية لهذا الكتاب."),
-  });
 
   useEffect(() => {
     let cancelled = false;
@@ -431,7 +548,56 @@ function ReaderContent({ book }) {
   }, []);
 
   useEffect(() => {
-    if (!isPdf || !pdfDoc || zoomMode !== "fit-page") return undefined;
+    if (!isPdf || pdfMode !== "original" || !pdfDoc) return undefined;
+    const element = pageStackRef.current;
+    if (!element) return undefined;
+    const updateWidth = () => {
+      const styles = window.getComputedStyle(element);
+      const horizontalPadding =
+        (Number.parseFloat(styles.paddingLeft) || 0) +
+        (Number.parseFloat(styles.paddingRight) || 0);
+      setStackWidth(Math.max(0, element.clientWidth - horizontalPadding));
+    };
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateWidth);
+      return () => window.removeEventListener("resize", updateWidth);
+    }
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [isPdf, pdfDoc, pdfMode]);
+
+  useEffect(() => {
+    if (!isPdf || !pdfDoc) return undefined;
+    let cancelled = false;
+    async function measureFirstPage() {
+      try {
+        const page = await pdfDoc.getPage(1);
+        if (cancelled) return;
+        const viewport = page.getViewport({ scale: 1 });
+        if (viewport.width > 0 && viewport.height > 0) {
+          setPdfPageAspect(viewport.width / viewport.height);
+        }
+      } catch {
+        if (!cancelled) setPdfPageAspect(DEFAULT_PAGE_ASPECT);
+      }
+    }
+    measureFirstPage();
+    return () => {
+      cancelled = true;
+    };
+  }, [isPdf, pdfDoc]);
+
+  useEffect(() => {
+    if (
+      !isPdf ||
+      !pdfDoc ||
+      pdfMode !== "original" ||
+      zoomMode !== "fit-page"
+    ) {
+      return undefined;
+    }
     let cancelled = false;
     let measure = null;
     async function setupFitPage() {
@@ -442,16 +608,6 @@ function ReaderContent({ book }) {
         if (cancelled) return;
         const viewport = page.getViewport({ scale: 1 });
         measure = () => {
-          const container = canvasWrapRef.current;
-          if (!container) return;
-          const styles = window.getComputedStyle(container);
-          const horizontalPadding =
-            (Number.parseFloat(styles.paddingLeft) || 0) +
-            (Number.parseFloat(styles.paddingRight) || 0);
-          const contentWidth = Math.max(
-            280,
-            container.clientWidth - horizontalPadding - 8,
-          );
           const availableHeight = Math.max(
             320,
             window.innerHeight - 48 - 96,
@@ -459,7 +615,7 @@ function ReaderContent({ book }) {
           const fitZoom = Math.min(
             1,
             (availableHeight * viewport.width) /
-              (viewport.height * contentWidth),
+              (viewport.height * pageAvailableWidth),
           );
           const clampedZoom = Math.min(
             MAX_ZOOM,
@@ -478,7 +634,7 @@ function ReaderContent({ book }) {
       cancelled = true;
       if (measure) window.removeEventListener("resize", measure);
     };
-  }, [currentPage, isPdf, pdfDoc, sidebarOpen, zoomMode]);
+  }, [currentPage, isPdf, pageAvailableWidth, pdfDoc, pdfMode, zoomMode]);
 
   useEffect(() => {
     const query = searchQuery.trim().toLocaleLowerCase();
@@ -554,12 +710,112 @@ function ReaderContent({ book }) {
   }, [chapters, isPdf, pdfDoc, searchQuery]);
 
   useEffect(() => {
+    currentPageRef.current = clampedPage;
     latestRef.current = {
       page: clampedPage,
       total: totalPages,
       scrollRatio: scrollRatioRef.current,
     };
   });
+
+  useEffect(() => {
+    if (
+      !isPdf ||
+      pdfMode !== "original" ||
+      !pdfDoc ||
+      pdfPageNumbers.length === 0
+    ) {
+      return undefined;
+    }
+    const target = clampPage(currentPageRef.current, pdfDoc.numPages);
+    let secondFrame = null;
+    const firstFrame = requestAnimationFrame(() => {
+      secondFrame = requestAnimationFrame(() => {
+        scrollToStackPage(target, "auto");
+      });
+    });
+    return () => {
+      cancelAnimationFrame(firstFrame);
+      if (secondFrame !== null) cancelAnimationFrame(secondFrame);
+    };
+  }, [isPdf, pdfDoc, pdfMode, pdfPageNumbers.length, scrollToStackPage]);
+
+  useEffect(() => {
+    if (
+      !isPdf ||
+      pdfMode !== "original" ||
+      !pdfDoc ||
+      pdfPageNumbers.length === 0 ||
+      typeof IntersectionObserver === "undefined"
+    ) {
+      return undefined;
+    }
+    const stack = pageStackRef.current;
+    if (!stack) return undefined;
+    const pageElements = stack.querySelectorAll("[data-pdf-page]");
+    if (pageElements.length === 0) return undefined;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (programmaticTargetRef.current !== null) {
+          const target = programmaticTargetRef.current;
+          const reachedTarget = entries.some(
+            (entry) =>
+              entry.isIntersecting &&
+              Number(entry.target.getAttribute("data-pdf-page")) === target,
+          );
+          if (!reachedTarget) return;
+          programmaticTargetRef.current = null;
+          if (programmaticScrollTimerRef.current) {
+            clearTimeout(programmaticScrollTimerRef.current);
+            programmaticScrollTimerRef.current = null;
+          }
+          return;
+        }
+        const visibleEntries = entries
+          .filter((entry) => entry.isIntersecting)
+          .map((entry) => ({
+            entry,
+            page: Number(entry.target.getAttribute("data-pdf-page")),
+          }))
+          .filter(({ page }) => Number.isInteger(page) && page > 0);
+        if (visibleEntries.length === 0) return;
+        const viewportCenter = window.innerHeight / 2;
+        visibleEntries.sort((left, right) => {
+          const leftRect = left.entry.boundingClientRect;
+          const rightRect = right.entry.boundingClientRect;
+          const leftDistance = Math.abs(
+            leftRect.top + leftRect.height / 2 - viewportCenter,
+          );
+          const rightDistance = Math.abs(
+            rightRect.top + rightRect.height / 2 - viewportCenter,
+          );
+          return leftDistance - rightDistance;
+        });
+        const nextPage = visibleEntries[0].page;
+        setCurrentPage((previous) =>
+          previous === nextPage ? previous : nextPage,
+        );
+      },
+      {
+        root: null,
+        rootMargin: "-45% 0px -45% 0px",
+        threshold: 0,
+      },
+    );
+    pageElements.forEach((element) => observer.observe(element));
+    return () => observer.disconnect();
+  }, [isPdf, pdfDoc, pdfMode, pdfPageNumbers.length]);
+
+  useEffect(
+    () => () => {
+      if (programmaticScrollTimerRef.current) {
+        clearTimeout(programmaticScrollTimerRef.current);
+        programmaticScrollTimerRef.current = null;
+      }
+    },
+    [],
+  );
 
   const saveProgress = useCallback(
     (overrides = {}) => {
@@ -629,15 +885,11 @@ function ReaderContent({ book }) {
   }, [saveProgress]);
 
   function handleLanguageChange(langKey) {
-    if (tts.isSpeaking) tts.stop();
     setCurrentLang(langKey);
-    setLiveMessage(
-      `${BOOK_CONTENT[langKey].ttsText} — ${BOOK_CONTENT[langKey].badgeText}`,
-    );
+    setLiveMessage(BOOK_CONTENT[langKey].badgeText);
   }
 
   function setReadingMode(nextMode) {
-    if (tts.isSpeaking) tts.stop();
     if (isPdf) {
       setPdfMode(nextMode);
     } else {
@@ -652,32 +904,30 @@ function ReaderContent({ book }) {
     );
   }
 
-  function handleTtsToggle() {
-    if (!tts.isSupported) {
-      setLiveMessage("القراءة الصوتية غير مدعومة في هذا المتصفح.");
-      return;
-    }
-    if (tts.isSpeaking) {
-      tts.stop();
-      setLiveMessage("تم إيقاف القراءة الصوتية مؤقتًا.");
-      return;
-    }
-    if (!readableText.trim()) {
-      setLiveMessage("لا يوجد نص متاح للقراءة الصوتية في هذا الموضع.");
-      return;
-    }
-    const started = tts.start();
-    if (started) setLiveMessage(cfg.ttsText);
-  }
-
-  const { isSpeaking: isTtsSpeaking, stop: stopTts } = tts;
-
   const goToPage = useCallback(
-    (page) => {
+    (page, behavior = "smooth") => {
       const next = clampPage(page, totalPages);
-      if (isTtsSpeaking) stopTts();
+      const previousPage = currentPageRef.current;
       setCurrentPage(next);
-      if (!isPdf) {
+      currentPageRef.current = next;
+      if (isPdf) {
+        const resolvedBehavior = resolveScrollBehavior(behavior);
+        programmaticTargetRef.current = null;
+        if (programmaticScrollTimerRef.current) {
+          clearTimeout(programmaticScrollTimerRef.current);
+          programmaticScrollTimerRef.current = null;
+        }
+        if (resolvedBehavior === "smooth" && next !== previousPage) {
+          programmaticTargetRef.current = next;
+          programmaticScrollTimerRef.current = setTimeout(() => {
+            programmaticTargetRef.current = null;
+            programmaticScrollTimerRef.current = null;
+          }, PDF_SCROLL_SUPPRESSION_MS);
+        }
+        requestAnimationFrame(() =>
+          scrollToStackPage(next, resolvedBehavior),
+        );
+      } else {
         scrollRatioRef.current = 0;
         window.scrollTo(0, 0);
       }
@@ -695,9 +945,8 @@ function ReaderContent({ book }) {
       cfg.pageOf,
       cfg.pagePrefix,
       isPdf,
-      isTtsSpeaking,
       saveProgress,
-      stopTts,
+      scrollToStackPage,
       totalPages,
     ],
   );
@@ -918,7 +1167,7 @@ function ReaderContent({ book }) {
               to="/shelves"
               aria-label="العودة للرف"
               title="العودة للرف"
-              className={`${RPDF_TOOL_BTN} gap-2 px-2.5 font-label text-label-md lang-ar`}
+              className={`${RPDF_TOOL_BTN} gap-2 lang-ar`}
             >
               <AppIcon
                 name={cfg.dir === "rtl" ? "arrow_forward" : "arrow_back"}
@@ -950,7 +1199,7 @@ function ReaderContent({ book }) {
               aria-label="إظهار أو إخفاء البحث داخل الكتاب"
               title="بحث داخل الكتاب"
               onClick={toggleSearch}
-              className={`${RPDF_TOOL_BTN} gap-2 px-2 font-label text-label-md`}
+              className={`${RPDF_TOOL_BTN} gap-2`}
             >
               <AppIcon name="search" size={18} />
               <span className="hidden xl:inline whitespace-nowrap">بحث</span>
@@ -1074,25 +1323,6 @@ function ReaderContent({ book }) {
           >
             <button
               type="button"
-              aria-pressed={tts.isSpeaking}
-              aria-label={
-                tts.isSpeaking ? "إيقاف الاستماع الصوتي TTS" : "استماع TTS"
-              }
-              title="استماع TTS"
-              onClick={handleTtsToggle}
-              className={RPDF_PILL_BTN}
-            >
-              <AppIcon
-                name={tts.isSpeaking ? "stop_circle" : "volume_up"}
-                size={17}
-              />
-              <span className="hidden xl:inline whitespace-nowrap">
-                {tts.isSpeaking ? "إيقاف الاستماع" : "استماع"}
-              </span>
-            </button>
-
-            <button
-              type="button"
               aria-pressed={effectiveMode === "accessible"}
               aria-label="تبديل وضع النص / التباين"
               title="وضع النص / التباين"
@@ -1158,72 +1388,67 @@ function ReaderContent({ book }) {
               id="reader-search-bar"
               role="search"
               aria-label="البحث داخل الكتاب"
-              className="rpdf-search-card absolute top-3 right-4 z-20 w-[340px] max-w-[calc(100%-2rem)] p-3"
+              className="rpdf-search-card absolute top-3 right-4 z-20 flex h-11 w-[460px] max-w-[calc(100%-2rem)] items-center gap-1.5 rounded-md px-1.5"
             >
-              <div className="flex items-center gap-2">
-                <div className="relative min-w-0 flex-1">
-                  <AppIcon
-                    name="search"
-                    size={18}
-                    className="rpdf-search-muted pointer-events-none absolute start-3 top-1/2 -translate-y-1/2"
-                  />
-                  <label htmlFor="reader-search-input" className="sr-only">
-                    ابحث داخل الكتاب
-                  </label>
-                  <input
-                    ref={searchInputRef}
-                    id="reader-search-input"
-                    type="search"
-                    dir="auto"
-                    value={searchQuery}
-                    onChange={handleSearchQueryChange}
-                    onKeyDown={handleSearchKeyDown}
-                    placeholder="ابحث داخل الكتاب..."
-                    className="rpdf-input h-12 w-full ps-10 pe-3 font-body text-body-md"
-                  />
-                </div>
-                <button
-                  type="button"
-                  aria-label="إغلاق البحث"
-                  title="إغلاق البحث"
-                  onClick={closeSearch}
-                  className={RPDF_TOOL_BTN}
-                >
-                  <AppIcon name="close" size={18} />
-                </button>
+              <div className="relative h-10 min-w-0 flex-1">
+                <AppIcon
+                  name="search"
+                  size={18}
+                  className="rpdf-search-muted pointer-events-none absolute start-3 top-1/2 -translate-y-1/2"
+                />
+                <label htmlFor="reader-search-input" className="sr-only">
+                  ابحث داخل الكتاب
+                </label>
+                <input
+                  ref={searchInputRef}
+                  id="reader-search-input"
+                  type="search"
+                  dir="auto"
+                  value={searchQuery}
+                  onChange={handleSearchQueryChange}
+                  onKeyDown={handleSearchKeyDown}
+                  placeholder="ابحث داخل الكتاب..."
+                  className="rpdf-input h-10 w-full ps-9 pe-3 font-body text-body-md"
+                />
               </div>
 
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span
-                  id="reader-search-count"
-                  className="rpdf-search-count font-mono text-mono-badge whitespace-nowrap px-1"
-                  aria-live="polite"
-                >
-                  {searchStatus}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    aria-label="النتيجة السابقة"
-                    title="النتيجة السابقة"
-                    onClick={() => stepSearch(-1)}
-                    disabled={searchResults.length === 0}
-                    className={RPDF_TOOL_BTN}
-                  >
-                    <AppIcon name="arrow_upward" size={18} />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="النتيجة التالية"
-                    title="النتيجة التالية"
-                    onClick={() => stepSearch(1)}
-                    disabled={searchResults.length === 0}
-                    className={RPDF_TOOL_BTN}
-                  >
-                    <AppIcon name="arrow_downward" size={18} />
-                  </button>
-                </div>
-              </div>
+              <span
+                id="reader-search-count"
+                className="rpdf-search-count shrink-0 font-mono text-mono-badge whitespace-nowrap tabular-nums"
+                aria-live="polite"
+              >
+                {searchStatus}
+              </span>
+
+              <button
+                type="button"
+                aria-label="النتيجة السابقة"
+                title="النتيجة السابقة"
+                onClick={() => stepSearch(-1)}
+                disabled={searchResults.length === 0}
+                className={RPDF_SEARCH_BTN}
+              >
+                <AppIcon name="arrow_upward" size={18} />
+              </button>
+              <button
+                type="button"
+                aria-label="النتيجة التالية"
+                title="النتيجة التالية"
+                onClick={() => stepSearch(1)}
+                disabled={searchResults.length === 0}
+                className={RPDF_SEARCH_BTN}
+              >
+                <AppIcon name="arrow_downward" size={18} />
+              </button>
+              <button
+                type="button"
+                aria-label="إغلاق البحث"
+                title="إغلاق البحث"
+                onClick={closeSearch}
+                className={RPDF_SEARCH_BTN}
+              >
+                <AppIcon name="close" size={18} />
+              </button>
             </div>
           ) : null}
 
@@ -1239,33 +1464,68 @@ function ReaderContent({ book }) {
 
           {isPdf && pdfMode === "original" ? (
             <section
-              aria-label={`صفحة PDF ${clampedPage} من ${totalPages}`}
-              className="flex flex-col gap-gutter-md items-center w-full"
+              aria-label={`صفحات PDF — الصفحة ${clampedPage} من ${totalPages}`}
+              className="flex flex-col items-center w-full"
             >
-              <div
-                ref={canvasWrapRef}
-                className="reader-canvas-wrap rpdf-page-sheet rpdf-canvas-sheet w-full flex items-start justify-start"
-                style={
-                  fitWidth ? { width: "100%", maxWidth: "100%" } : undefined
-                }
-              >
-                {pdfLoading && !pdfDoc ? (
-                  <p
-                    role="status"
-                    className="rpdf-page-muted text-center font-body text-body-lg py-gutter-xl"
-                  >
-                    جارٍ تحميل صفحات PDF الأصلية...
-                  </p>
-                ) : null}
-                <canvas
-                  ref={canvasRef}
+              {pdfLoading && !pdfDoc ? (
+                <p
+                  role="status"
+                  className="rpdf-page-muted text-center font-body text-body-lg py-gutter-xl"
+                >
+                  جارٍ تحميل صفحات PDF الأصلية...
+                </p>
+              ) : null}
+              {pdfDoc ? (
+                <div
+                  ref={pageStackRef}
                   dir="ltr"
-                  role="img"
-                  aria-label={`صفحة ${clampedPage} من ${totalPages} من كتاب ${displayTitle}`}
-                  className="mx-auto block shrink-0 rounded-sm bg-white"
-                  style={{ display: pdfDoc ? "block" : "none" }}
-                />
-              </div>
+                  className="rpdf-page-stack flex flex-col items-center gap-5 w-full"
+                >
+                  {pdfPageNumbers.map((pageNumber) => {
+                    const shouldRender =
+                      Math.abs(pageNumber - clampedPage) <=
+                      PDF_RENDER_WINDOW_RADIUS;
+                    return (
+                      <div
+                        key={pageNumber}
+                        data-pdf-page={pageNumber}
+                        className="rpdf-page-sheet rpdf-canvas-sheet rpdf-stack-sheet w-full"
+                        style={
+                          fitWidth
+                            ? { width: "100%", maxWidth: "100%" }
+                            : undefined
+                        }
+                      >
+                        {shouldRender ? (
+                          <PdfStackPage
+                            pdfDoc={pdfDoc}
+                            pageNumber={pageNumber}
+                            totalPages={totalPages}
+                            availableWidth={pageAvailableWidth}
+                            zoom={zoom}
+                            pageAspect={pdfPageAspect}
+                            placeholderWidth={placeholderWidth}
+                            bookTitle={displayTitle}
+                          />
+                        ) : (
+                          <div
+                            aria-hidden="true"
+                            className="flex w-full justify-center"
+                          >
+                            <div
+                              className="rpdf-stack-page-placeholder"
+                              style={{
+                                width: placeholderWidth,
+                                aspectRatio: String(pdfPageAspect),
+                              }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : null}
               <p role="status" aria-live="polite" className="sr-only">
                 {`صفحة ${clampedPage} من ${totalPages}`}
               </p>

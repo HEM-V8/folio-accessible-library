@@ -69,7 +69,7 @@ function SidebarTabs({ activeTab, onChange }) {
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={handleKeyDown}
-            className={`min-h-[48px] px-2 border-b-2 font-label text-label-md lang-ar whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-primary ${
+            className={`min-h-[48px] px-2 border-b-2 font-label text-[13px] lang-ar whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-primary ${
               isActive
                 ? 'border-primary bg-primary/5 text-primary'
                 : 'border-transparent text-on-surface-muted hover:bg-surface-container hover:text-on-surface'
