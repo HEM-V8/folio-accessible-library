@@ -1,17 +1,43 @@
 import { useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
 import AccessibilityPopover from './AccessibilityPopover'
 import AppIcon from './AppIcon'
 import { useLibrary } from '../context/LibraryContext'
 
 const pillButton =
-  'inline-flex items-center justify-center gap-1.5 min-h-[48px] px-3.5 rounded-full font-label text-label-md shrink-0 transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
+  'inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
 
-export default function Navbar() {
+const iconButton =
+  'inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
+
+const VOICE_LOCALE_BY_LANG = {
+  ar: 'ar-SA',
+  fr: 'fr-FR',
+  en: 'en-US',
+}
+
+const VOICE_ERROR_MESSAGES = {
+  'audio-capture': 'لم يُعثر على ميكروفون متاح. وصّل ميكروفونًا أو اكتب في حقل البحث.',
+  'language-not-supported': 'لغة البحث الصوتي غير مدعومة على هذا الجهاز. يمكنك الكتابة في حقل البحث.',
+  network: 'تعذّر الاتصال بخدمة التعرّف على الكلام، وقد يكون الجهاز دون اتصال. يمكنك الكتابة في حقل البحث.',
+  'no-speech': 'لم يُسمع أي كلام. أعد المحاولة وتحدّث بوضوح، أو اكتب في حقل البحث.',
+  'not-allowed': 'إذن الميكروفون مرفوض. اسمح للميكروفون من إعدادات النظام أو المتصفح ثم أعد المحاولة، أو اكتب في حقل البحث.',
+  'service-not-allowed': 'خدمة التعرّف على الكلام غير مسموح بها على هذا الجهاز. يمكنك الكتابة في حقل البحث.',
+}
+
+const VOICE_SEARCH_FALLBACK_ERROR =
+  'تعذّر بدء البحث الصوتي على هذا الجهاز. تحقّق من إذن الميكروفون أو اكتب في حقل البحث.'
+
+function resolveVoiceLocale() {
+  const primaryLanguage = (document.documentElement.lang || 'ar')
+    .split('-')[0]
+    .toLowerCase()
+  return VOICE_LOCALE_BY_LANG[primaryLanguage] || 'ar-SA'
+}
+
+export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
   const {
     searchQuery,
     setSearchQuery,
-    openScanModal,
     announcement,
     announce,
     filteredBooks,
@@ -20,16 +46,13 @@ export default function Navbar() {
     allFilteredSelected,
     toggleSelectAllFiltered,
     selectedCount,
+    selectedBooks,
+    openMoveModal,
+    openRemoveConfirm,
+    exitSelectionMode,
   } = useLibrary()
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
   const [isListening, setIsListening] = useState(false)
   const recognitionRef = useRef(null)
-
-  const isShelves = pathname === '/shelves'
-  const isLibraryRoute = pathname === '/' || pathname === '/shelves'
-  const showSelectionToolbar =
-    isLibraryRoute && (filteredBooks.length > 0 || isSelectionMode)
 
   function handleVoiceSearch() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
@@ -37,30 +60,67 @@ export default function Navbar() {
       announce('البحث الصوتي غير مدعوم في هذا المتصفح. يمكنك الكتابة في حقل البحث.')
       return
     }
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop()
+    if (recognitionRef.current) {
+      const activeRecognition = recognitionRef.current
+      recognitionRef.current = null
       setIsListening(false)
+      try {
+        activeRecognition.stop()
+      } catch {
+        activeRecognition.abort?.()
+      }
       announce('تم إيقاف البحث الصوتي.')
       return
     }
     const recognition = new SpeechRecognition()
-    recognition.lang = 'ar-SA'
+    recognition.lang = resolveVoiceLocale()
     recognition.interimResults = false
     recognition.maxAlternatives = 1
+    recognition.onstart = () => {
+      if (recognitionRef.current !== recognition) return
+      setIsListening(true)
+      announce('البحث الصوتي قيد الاستماع. انطق عنوان الكتاب أو اسم المؤلف.')
+    }
     recognition.onresult = (event) => {
-      const transcript = event.results[0][0].transcript
+      if (recognitionRef.current !== recognition) return
+      const transcript = event.results?.[0]?.[0]?.transcript?.trim()
+      if (!transcript) {
+        announce('لم يُسمع أي كلام. أعد المحاولة أو اكتب في حقل البحث.')
+        return
+      }
       setSearchQuery(transcript)
       announce(`تم البحث صوتيًا عن: «${transcript}».`)
     }
-    recognition.onerror = () => {
+    recognition.onerror = (event) => {
+      if (recognitionRef.current !== recognition || event.error === 'aborted') return
+      recognitionRef.current = null
       setIsListening(false)
-      announce('تعذّر بدء البحث الصوتي. تحقّق من إذن الميكروفون.')
+      announce(VOICE_ERROR_MESSAGES[event.error] || VOICE_SEARCH_FALLBACK_ERROR)
     }
-    recognition.onend = () => setIsListening(false)
+    recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return
+      recognitionRef.current = null
+      setIsListening(false)
+    }
     recognitionRef.current = recognition
-    recognition.start()
     setIsListening(true)
-    announce('البحث الصوتي قيد الاستماع. انطق عنوان الكتاب أو اسم المؤلف.')
+    announce('جارٍ بدء البحث الصوتي...')
+    try {
+      recognition.start()
+    } catch {
+      recognitionRef.current = null
+      setIsListening(false)
+      announce(VOICE_SEARCH_FALLBACK_ERROR)
+    }
+  }
+
+  function handleClearSearch() {
+    setSearchQuery('')
+    announce('تم مسح البحث وعرض جميع الكتب.')
+  }
+
+  function handleFilterSort() {
+    announce('خيارات التصفية والترتيب ستتوفر قريبًا.')
   }
 
   function handleToggleSelectionMode() {
@@ -83,168 +143,192 @@ export default function Navbar() {
     )
   }
 
+  function handleMoveSelected() {
+    if (selectedCount === 0) {
+      announce('اختر كتابًا واحدًا على الأقل أولًا.')
+      return
+    }
+    openMoveModal(selectedBooks)
+  }
+
+  function handleRemoveSelected() {
+    if (selectedCount === 0) {
+      announce('اختر كتابًا واحدًا على الأقل أولًا.')
+      return
+    }
+    openRemoveConfirm(selectedBooks)
+  }
+
+  function handleCancelSelection() {
+    exitSelectionMode()
+    announce('تم إنهاء وضع تحديد الكتب وإلغاء التحديد.')
+  }
+
   return (
-    <header className="arch-header sticky top-0 z-30 flex items-center">
-      <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-page-margin py-1.5 flex items-center justify-between gap-2 sm:gap-gutter-md">
-        <Link
-          to="/"
-          aria-label="مكتبة فوليو — العودة إلى لوحة المكتبة"
-          className="flex items-center gap-gutter-sm shrink-0 min-h-[48px] rounded-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          <span className="w-9 h-9 rounded-md arch-teal-btn flex items-center justify-center shrink-0">
-            <AppIcon name="local_library" size={20} />
-          </span>
-          <h1 className="hidden md:block font-headline text-title-lg arch-ink lang-ar whitespace-nowrap">
-            مكتبة فوليو
-          </h1>
-        </Link>
-
-        <form
-          role="search"
-          onSubmit={(event) => event.preventDefault()}
-          className="capsule-search flex-1 min-w-0 max-w-md min-h-[48px] flex items-center rounded-full px-3 gap-1.5 focus-within:outline focus-within:outline-4 focus-within:outline-offset-2 focus-within:outline-primary"
-        >
-          <AppIcon name="search" size={20} className="arch-ink-muted shrink-0" />
-          <label htmlFor="library-search-input" className="sr-only">
-            ابحث في مكتبة فوليو
-          </label>
-          <input
-            id="library-search-input"
-            type="search"
-            value={searchQuery}
-            onChange={(event) => setSearchQuery(event.target.value)}
-            placeholder="ابحث عن كتاب أو مؤلف..."
-            className="flex-1 min-w-0 min-h-[44px] bg-transparent border-0 arch-ink placeholder:text-outline font-body text-body-md focus:ring-0 focus:outline-none"
-          />
-          <button
-            type="button"
-            aria-label={isListening ? 'إيقاف البحث الصوتي' : 'البحث الصوتي'}
-            aria-pressed={isListening}
-            onClick={handleVoiceSearch}
-            className={`inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary ${
-              isListening
-                ? 'bg-primary-container text-primary'
-                : 'arch-ink-muted hover:text-primary hover:bg-surface-container'
-            }`}
-          >
-            <AppIcon name={isListening ? 'graphic_eq' : 'mic'} size={20} />
-          </button>
-        </form>
-
-        <div className="flex items-center gap-1.5 sm:gap-gutter-sm shrink-0">
-          <div
-            role="group"
-            aria-label="طريقة العرض"
-            className="arch-view-toggle inline-flex items-center rounded-full gap-0.5 p-0.5"
-          >
-            <button
-              type="button"
-              aria-label="عرض الأرفف"
-              aria-pressed={isShelves}
-              onClick={() => navigate('/shelves')}
-              className={`${pillButton} ${
-                isShelves ? 'arch-view-toggle-active' : 'arch-view-toggle-inactive'
-              }`}
-            >
-              <AppIcon name="shelves" size={18} />
-              <span className="hidden lg:inline">الأرفف</span>
-            </button>
-            <button
-              type="button"
-              aria-label="عرض الشبكة"
-              aria-pressed={!isShelves}
-              onClick={() => navigate('/')}
-              className={`${pillButton} ${
-                !isShelves ? 'arch-view-toggle-active' : 'arch-view-toggle-inactive'
-              }`}
-            >
-              <AppIcon name="grid_view" size={18} />
-              <span className="hidden lg:inline">شبكة</span>
-            </button>
-          </div>
-
-          <button
-            type="button"
-            aria-label="إضافة كتب"
-            onClick={openScanModal}
-            className={`${pillButton} arch-teal-btn focus-visible:outline-offset-2 focus-visible:outline-outline-strong`}
-          >
-            <AppIcon name="add" size={18} />
-            <span className="hidden sm:inline">إضافة كتب</span>
-          </button>
-
-          <AccessibilityPopover onAnnounce={announce} />
-        </div>
-      </div>
-
-      {showSelectionToolbar ? (
+    <header className="tz-header sticky top-0 z-20 flex items-center px-8">
+      {!isSelectionMode ? (
         <div
-          role="region"
-          aria-label="شريط تحديد الكتب"
-          className="w-full border-t border-surface-container-high"
+          id="tz-header-default"
+          className="w-full flex items-center justify-between gap-4"
         >
-          <div className="max-w-[1360px] w-full mx-auto px-4 sm:px-page-margin py-2 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                aria-pressed={isSelectionMode}
-                aria-label={
-                  isSelectionMode
-                    ? 'إنهاء وضع تحديد الكتب'
-                    : 'تفعيل وضع تحديد الكتب'
-                }
-                onClick={handleToggleSelectionMode}
-                className={`${pillButton} ${
-                  isSelectionMode
-                    ? 'arch-teal-btn focus-visible:outline-offset-2 focus-visible:outline-outline-strong'
-                    : 'arch-outline-btn'
-                }`}
-              >
-                <AppIcon
-                  name={isSelectionMode ? 'close' : 'check_circle'}
-                  size={18}
-                />
-                <span>{isSelectionMode ? 'إنهاء التحديد' : 'تحديد كتب'}</span>
-              </button>
+          <div className="flex items-center gap-3 flex-1 min-w-0">
+            <button
+              id="tz-sidebar-toggle"
+              type="button"
+              aria-pressed={isSidebarOpen}
+              aria-controls="tz-sidebar"
+              aria-label="إظهار أو إخفاء القائمة الجانبية"
+              onClick={onToggleSidebar}
+              className="tz-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] w-12 h-12 rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            >
+              <AppIcon name="dock_to_right" size={20} />
+            </button>
 
-              {isSelectionMode && filteredBooks.length > 0 ? (
+            <form
+              role="search"
+              onSubmit={(event) => event.preventDefault()}
+              className="flex-1 max-w-xl flex items-center bg-surface-card border border-surface-container-high hover:border-primary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 rounded-full ps-4 pe-1 h-12 gap-2.5 shadow-sm transition-all"
+            >
+              <AppIcon name="search" size={20} className="tz-muted shrink-0" />
+              <label htmlFor="library-search-input" className="sr-only">
+                ابحث عن كتاب أو مؤلف
+              </label>
+              <input
+                id="library-search-input"
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="ابحث عن كتاب أو مؤلف..."
+                className="flex-1 h-full min-w-0 bg-transparent border-0 focus:ring-0 font-body text-body-md tz-ink placeholder:text-on-surface-muted p-0 focus:outline-none"
+              />
+              {searchQuery ? (
                 <button
                   type="button"
-                  aria-label={
-                    allFilteredSelected
-                      ? 'إلغاء تحديد جميع الكتب المعروضة'
-                      : 'تحديد جميع الكتب المعروضة'
-                  }
-                  onClick={handleToggleSelectAll}
-                  className={`${pillButton} ${
-                    allFilteredSelected
-                      ? 'arch-teal-btn focus-visible:outline-offset-2 focus-visible:outline-outline-strong'
-                      : 'arch-outline-btn'
-                  }`}
+                  aria-label="مسح البحث"
+                  onClick={handleClearSearch}
+                  className={`${iconButton} tz-muted hover:bg-surface-container hover:text-primary`}
                 >
-                  <AppIcon
-                    name={allFilteredSelected ? 'close' : 'check_circle'}
-                    size={18}
-                  />
-                  <span>
-                    {allFilteredSelected
-                      ? 'إلغاء تحديد الكل'
-                      : 'تحديد الكل'}
-                  </span>
+                  <AppIcon name="close" size={20} />
                 </button>
               ) : null}
-            </div>
+              <span
+                className="w-px h-5 bg-surface-container-high shrink-0"
+                aria-hidden="true"
+              />
+              <button
+                type="button"
+                aria-label={isListening ? 'إيقاف البحث الصوتي' : 'البحث الصوتي'}
+                aria-pressed={isListening}
+                onClick={handleVoiceSearch}
+                className={`${iconButton} ${
+                  isListening
+                    ? 'bg-primary-container text-primary'
+                    : 'tz-muted hover:text-primary hover:bg-surface-container'
+                }`}
+              >
+                <AppIcon name={isListening ? 'graphic_eq' : 'mic'} size={20} />
+              </button>
+            </form>
+          </div>
 
-            <p className="hidden md:block font-body text-body-md arch-ink-muted">
-              {isSelectionMode
-                ? selectedCount > 0
-                  ? `عدد الكتب المحددة: ${selectedCount}`
-                  : 'اختر كتبًا لتظهر إجراءات النقل والإزالة في الأسفل.'
-                : 'فعّل وضع التحديد لاختيار عدة كتب ونقلها أو إزالتها دفعة واحدة.'}
-            </p>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              id="tz-filter-btn"
+              type="button"
+              aria-label="تصفية وترتيب الكتب"
+              onClick={handleFilterSort}
+              className={`${pillButton} tz-outline-btn`}
+            >
+              <AppIcon name="tune" size={18} />
+              <span className="hidden lg:inline">تصفية وترتيب</span>
+            </button>
+
+            <button
+              id="tz-select-mode-btn"
+              type="button"
+              aria-pressed={false}
+              aria-label="تفعيل وضع تحديد الكتب"
+              onClick={handleToggleSelectionMode}
+              className={`${pillButton} tz-outline-btn`}
+            >
+              <AppIcon name="check_box" size={18} />
+              <span className="hidden sm:inline">تحديد كتب</span>
+            </button>
+
+            <AccessibilityPopover
+              onAnnounce={announce}
+              triggerClassName="tz-outline-btn inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            />
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div
+          id="tz-header-selection"
+          role="region"
+          aria-label="شريط تحديد الكتب"
+          className="w-full flex items-center justify-between gap-4"
+        >
+          <div className="flex items-center gap-3">
+            {filteredBooks.length > 0 ? (
+              <button
+                id="tz-select-all-btn"
+                type="button"
+                aria-pressed={allFilteredSelected}
+                aria-label={
+                  allFilteredSelected
+                    ? 'إلغاء تحديد جميع الكتب المعروضة'
+                    : 'تحديد جميع الكتب المعروضة'
+                }
+                onClick={handleToggleSelectAll}
+                className={`${pillButton} tz-outline-btn`}
+              >
+                <AppIcon name="select_all" size={18} />
+                <span className="hidden lg:inline">تحديد الكل</span>
+              </button>
+            ) : null}
+
+            <span
+              id="tz-selected-count"
+              aria-live="polite"
+              className="inline-flex items-center min-h-[48px] px-4 rounded-full font-label text-label-md tz-teal-text bg-surface-card border border-surface-container-high whitespace-nowrap"
+            >
+              تم تحديد {selectedCount}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              aria-label="نقل الكتب المحددة إلى رف"
+              onClick={handleMoveSelected}
+              className={`${pillButton} tz-outline-btn`}
+            >
+              <AppIcon name="shelves" size={18} />
+              <span className="hidden lg:inline">نقل إلى رف</span>
+            </button>
+
+            <button
+              type="button"
+              aria-label="إزالة الكتب المحددة من المكتبة"
+              onClick={handleRemoveSelected}
+              className={`${pillButton} tz-danger-btn`}
+            >
+              <AppIcon name="delete_outline" size={18} />
+              <span className="hidden lg:inline">إزالة من المكتبة</span>
+            </button>
+
+            <button
+              id="tz-cancel-selection-btn"
+              type="button"
+              aria-label="إنهاء وضع تحديد الكتب وإلغاء التحديد"
+              onClick={handleCancelSelection}
+              className="tz-teal-btn inline-flex items-center justify-center min-h-[48px] px-5 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
+            >
+              إلغاء
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {announcement}

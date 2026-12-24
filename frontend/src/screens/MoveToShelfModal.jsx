@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AppIcon from '../components/AppIcon'
 import { useLibrary } from '../context/LibraryContext'
+import { formatBookTitle } from '../utils/bookTitle'
 import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
 export default function MoveToShelfModal() {
@@ -29,6 +30,8 @@ function MoveToShelfDialog({ books }) {
   const [newShelfName, setNewShelfName] = useState('')
   const isBatch = books.length > 1
   const singleBook = isBatch ? null : books[0]
+  const singleBookTitle =
+    formatBookTitle(singleBook?.title) || 'كتاب بلا عنوان'
   const isArabicBook = singleBook?.language === 'ar'
   const bookIds = books.map((book) => book.id)
 
@@ -51,7 +54,7 @@ function MoveToShelfDialog({ books }) {
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {isBatch
           ? `نافذة نقل ${books.length} كتب إلى رف مفتوحة.`
-          : `نافذة نقل الكتاب «${singleBook.title}» إلى رف مفتوحة.`}
+          : `نافذة نقل الكتاب «${singleBookTitle}» إلى رف مفتوحة.`}
       </p>
 
       <section
@@ -94,7 +97,7 @@ function MoveToShelfDialog({ books }) {
               <h2 className="font-headline text-title-lg arch-ink text-balance">
                 {books
                   .slice(0, 3)
-                  .map((book) => book.title || 'كتاب بلا عنوان')
+                  .map((book) => formatBookTitle(book.title) || 'كتاب بلا عنوان')
                   .join('، ')}
                 {books.length > 3 ? ` و${books.length - 3} أخرى` : ''}
               </h2>
@@ -108,7 +111,7 @@ function MoveToShelfDialog({ books }) {
             <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border border-surface-container-high bg-surface-card shrink-0">
               <img
                 src={singleBook.cover}
-                alt={`غلاف كتاب ${singleBook.title}`}
+                alt={`غلاف كتاب ${singleBookTitle}`}
                 loading="lazy"
                 decoding="async"
                 className="w-full h-full object-cover"
@@ -133,7 +136,7 @@ function MoveToShelfDialog({ books }) {
                 </span>
               </div>
               <h2 className="font-headline text-title-lg arch-ink text-balance">
-                {singleBook.title}
+                {singleBookTitle}
               </h2>
               <p className="font-body text-body-md arch-ink-muted">
                 {singleBook.author} ·{' '}

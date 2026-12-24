@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AppIcon from '../components/AppIcon'
 import { useLibrary } from '../context/LibraryContext'
+import { formatBookTitle } from '../utils/bookTitle'
 import { createTierPartitioner, pipe } from '../utils/hof/collectionPipelines'
 import { useKeyboardNavigation } from '../utils/hof/withKeyboardNavigation'
 
@@ -27,7 +28,7 @@ function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails, pr
   } = useLibrary()
   const [imageFailed, setImageFailed] = useState(false)
   const isArabic = book.language === 'ar'
-  const title = book.title || 'كتاب بلا عنوان'
+  const title = formatBookTitle(book.title) || 'كتاب بلا عنوان'
   const author = book.author || 'مؤلف غير معروف'
   const showCover = Boolean(book.cover) && !imageFailed
   const isSelected = isBookSelected(book.id)
@@ -397,7 +398,7 @@ export default function BookshelfView() {
                                   }`}
                                 >
                                   <h3 className="font-title text-title-md arch-ink title-clamp-2">
-                                    {book.title || 'كتاب بلا عنوان'}
+                                    {formatBookTitle(book.title) || 'كتاب بلا عنوان'}
                                   </h3>
                                   <p className="font-body text-body-md arch-ink-muted">
                                     {book.author || 'مؤلف غير معروف'}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import AppIcon from '../components/AppIcon'
 import { useLibrary } from '../context/LibraryContext'
+import { formatBookTitle } from '../utils/bookTitle'
 
 const TTS_LANG = { ar: 'ar-SA', fr: 'fr-FR', en: 'en-US' }
 
@@ -45,6 +46,7 @@ export default function BookDetails() {
   }
 
   const isArabic = book.language === 'ar'
+  const title = formatBookTitle(book.title) || 'كتاب بلا عنوان'
   const shelfName =
     shelves.find((shelf) => String(shelf.id) === String(book.shelfId))?.name || 'مكتبة فوليو'
   const progress = Math.min(100, Math.max(0, Number(book.progress) || 0))
@@ -66,7 +68,7 @@ export default function BookDetails() {
       setStatusMessage('تم إيقاف القراءة الصوتية مؤقتًا.')
       return
     }
-    const utterance = new SpeechSynthesisUtterance(`${book.title}. ${book.description}`)
+    const utterance = new SpeechSynthesisUtterance(`${title}. ${book.description}`)
     utterance.lang = TTS_LANG[book.language] || 'ar-SA'
     utterance.onend = () => setIsSpeaking(false)
     utterance.onerror = () => {
@@ -106,7 +108,7 @@ export default function BookDetails() {
             <span aria-hidden="true">/</span>
             <span>{shelfName}</span>
             <span aria-hidden="true">/</span>
-            <span className="arch-ink font-semibold">{book.title}</span>
+            <span className="arch-ink font-semibold">{title}</span>
           </nav>
         </div>
       </header>
@@ -117,7 +119,7 @@ export default function BookDetails() {
             <div className="editorial-cover-frame">
               <img
                 src={book.cover}
-                alt={`غلاف كتاب ${book.title} للكاتب ${book.author}`}
+                alt={`غلاف كتاب ${title} للكاتب ${book.author}`}
                 className="w-full h-full object-cover"
               />
               <div className="editorial-spine-shadow" aria-hidden="true" />
@@ -133,7 +135,7 @@ export default function BookDetails() {
                 dir={isArabic ? 'rtl' : 'ltr'}
                 className={`font-display text-display-lg arch-ink text-balance ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
               >
-                {book.title}
+                {title}
               </h1>
               <p
                 dir={isArabic ? 'rtl' : 'ltr'}
@@ -170,7 +172,7 @@ export default function BookDetails() {
               ) : null}
             </div>
 
-            <section aria-label={`تقدم قراءة كتاب ${book.title}`} className="flex flex-col gap-1 pt-gutter-xs">
+            <section aria-label={`تقدم قراءة كتاب ${title}`} className="flex flex-col gap-1 pt-gutter-xs">
               <div className="flex items-center justify-between gap-gutter-md font-label text-label-md">
                 <span className="arch-ink">
                   {progress > 0
