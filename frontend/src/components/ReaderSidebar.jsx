@@ -69,7 +69,7 @@ function SidebarTabs({ activeTab, onChange }) {
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={handleKeyDown}
-            className={`min-h-[48px] px-2 border-b-2 font-label text-[13px] lang-ar whitespace-nowrap transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-primary ${
+            className={`min-h-[48px] min-w-[48px] px-2 py-2 border-b-2 font-label text-label-md lang-ar whitespace-normal text-center transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-primary ${
               isActive
                 ? 'border-primary bg-primary/5 text-primary'
                 : 'border-transparent text-on-surface-muted hover:bg-surface-container hover:text-on-surface'
@@ -384,7 +384,7 @@ export default function ReaderSidebar({
       id="reader-sidebar"
       dir={dir}
       aria-label="مصغرات الصفحات والفهرس"
-      className="reader-sidebar fixed md:sticky top-12 start-0 md:start-auto z-40 md:z-auto flex h-[calc(100vh-3rem)] w-60 shrink-0 flex-col overflow-hidden border-e border-arch-border bg-surface text-on-surface shadow-xl md:shadow-none"
+      className="reader-sidebar fixed md:sticky top-12 start-0 md:start-auto z-40 md:z-auto flex h-[calc(100vh-48px)] w-[272px] shrink-0 flex-col overflow-hidden border-e border-arch-border bg-surface text-on-surface shadow-xl md:shadow-none"
     >
       <header className="border-b border-arch-border px-4 py-3">
         <h2

@@ -85,7 +85,7 @@ export default function BookDetails() {
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
       <a
         href="#book-details-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:right-4 focus:z-50 focus:px-gutter-lg focus:py-3 arch-teal-btn focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-50 focus:inline-flex focus:items-center focus:justify-center focus:min-h-[48px] focus:min-w-[48px] focus:px-gutter-lg focus:py-3 arch-teal-btn focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
       >
         انتقل إلى تفاصيل الكتاب
       </a>
@@ -133,13 +133,13 @@ export default function BookDetails() {
               </span>
               <h1
                 dir={isArabic ? 'rtl' : 'ltr'}
-                className={`font-display text-display-lg arch-ink text-balance ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
+                className={`font-display text-display-lg arch-ink text-balance ${isArabic ? 'lang-ar text-start' : 'lang-latin text-start'}`}
               >
                 {title}
               </h1>
               <p
                 dir={isArabic ? 'rtl' : 'ltr'}
-                className={`font-title text-title-lg arch-ink-muted ${isArabic ? 'lang-ar text-right' : 'lang-latin text-left'}`}
+                className={`font-title text-title-lg arch-ink-muted ${isArabic ? 'lang-ar text-start' : 'lang-latin text-start'}`}
               >
                 {book.author}
               </p>

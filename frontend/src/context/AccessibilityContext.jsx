@@ -41,7 +41,9 @@ export function AccessibilityProvider({ children }) {
   const [settings, setSettings] = useState(loadSettings)
 
   useEffect(() => {
+    const root = document.documentElement
     const body = document.body
+    root.style.setProperty('--folio-font-scale', String(settings.fontScale / 100))
     for (let scale = MIN_FONT_SCALE; scale <= MAX_FONT_SCALE; scale += FONT_SCALE_STEP) {
       body.classList.remove(`scale-${scale}`)
     }

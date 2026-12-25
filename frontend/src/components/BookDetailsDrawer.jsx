@@ -220,7 +220,7 @@ function DrawerPanel({
         aria-modal="true"
         aria-labelledby="drawer-book-title"
         style={{ backgroundColor: 'var(--color-arch-paper)' }}
-        className="book-details-drawer fixed inset-y-0 left-0 z-50 w-[420px] max-w-full border-r border-surface-container-high shadow-[24px_0_60px_-15px_rgba(30,41,59,0.18)] flex flex-col overflow-y-auto p-gutter-md sm:p-gutter-xl"
+        className="book-details-drawer fixed inset-y-0 end-0 z-50 w-[420px] max-w-full border-s border-surface-container-high shadow-[0_0_60px_-15px_rgba(30,41,59,0.18)] flex flex-col overflow-y-auto p-gutter-md sm:p-gutter-xl"
       >
         <header className="flex items-center justify-between gap-gutter-sm pb-gutter-md border-b border-surface-container-high">
           <button
@@ -386,11 +386,11 @@ function DrawerPanel({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="w-full h-full flex flex-col items-center justify-center bg-arch-oak-light text-secondary/70" aria-hidden="true">
-                      <span className="font-headline text-display-sm">
+                    <span className="w-full h-full flex flex-col items-center justify-center bg-surface-container text-on-surface-muted" aria-hidden="true">
+                      <span className="font-headline text-display-lg-mobile">
                         {title.trim().charAt(0)}
                       </span>
-                      <span className="font-label text-label-sm mt-1">{book.format}</span>
+                      <span className="font-label text-label-md mt-1">{book.format}</span>
                     </span>
                   )}
                 </div>

@@ -347,7 +347,7 @@ export default function ScanFoldersModal() {
               disabled={isScanning}
               className={`arch-teal-btn ${largeActionClass} ${focusRing}`}
             >
-              <span aria-hidden="true" className="text-[24px] leading-none">
+              <span aria-hidden="true" className="text-title-lg leading-none">
                 📄
               </span>
               <span>اختيار كتاب واحد (PDF / EPUB)</span>
@@ -359,7 +359,7 @@ export default function ScanFoldersModal() {
               aria-busy={isBrowsing}
               className={`arch-tinted-btn ${largeActionClass} ${focusRing}`}
             >
-              <span aria-hidden="true" className="text-[24px] leading-none">
+              <span aria-hidden="true" className="text-title-lg leading-none">
                 📁
               </span>
               <span>

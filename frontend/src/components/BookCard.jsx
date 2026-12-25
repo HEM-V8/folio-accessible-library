@@ -135,11 +135,11 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
             )}
           </button>
 
-          <span className="pointer-events-none absolute top-2.5 right-2.5 px-2 py-0.5 rounded-sm bg-surface-card/95 text-on-surface border border-surface-container-high font-mono text-mono-badge shadow-sm">
+          <span className="pointer-events-none absolute top-2.5 end-2.5 px-2 py-0.5 rounded-sm bg-surface-card/95 text-on-surface border border-surface-container-high font-mono text-mono-badge shadow-sm">
             {book.format}
           </span>
 
-          <label className="tz-card-check-wrap absolute top-0 left-0 w-12 h-12 min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer">
+          <label className="tz-card-check-wrap absolute top-0 start-0 w-12 h-12 min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer">
             <input
               type="checkbox"
               checked={isSelected}
@@ -199,7 +199,7 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
             type="button"
             onClick={openReader}
             aria-label={`اقرأ ${title}`}
-            className="group -my-1 inline-flex items-center min-h-[48px] rounded-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            className="group inline-flex items-center min-h-[48px] rounded-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
             <span
               aria-hidden="true"
@@ -217,7 +217,7 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
             aria-expanded={isMenuOpen}
             aria-label={`خيارات كتاب ${title}`}
             onClick={() => setIsMenuOpen((open) => !open)}
-            className="group -mx-1 -my-1 inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            className="group inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
             <span
               aria-hidden="true"
@@ -232,13 +232,13 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
               role="menu"
               aria-label={`خيارات كتاب ${title}`}
               onKeyDown={handleMenuKeyDown}
-              className="tz-card-menu absolute bottom-12 left-0 z-30 w-44 rounded-md bg-surface-card border border-surface-container-high shadow-lg p-1.5 flex flex-col gap-1"
+              className="tz-card-menu absolute bottom-12 start-0 z-30 w-44 rounded-md bg-surface-card border border-surface-container-high shadow-lg p-1.5 flex flex-col gap-1"
             >
               <button
                 type="button"
                 role="menuitem"
                 onClick={handleDetailsClick}
-                className="tz-nav-item w-full flex items-center gap-2.5 px-3 min-h-[44px] font-label text-label-md text-right cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                className="tz-nav-item w-full flex items-center gap-2.5 px-3 min-h-[48px] font-label text-label-md text-start cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
               >
                 <AppIcon name="info" size={18} />
                 <span>تفاصيل</span>
@@ -247,7 +247,7 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
                 type="button"
                 role="menuitem"
                 onClick={handleMoveClick}
-                className="tz-nav-item w-full flex items-center gap-2.5 px-3 min-h-[44px] font-label text-label-md text-right cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                className="tz-nav-item w-full flex items-center gap-2.5 px-3 min-h-[48px] font-label text-label-md text-start cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
               >
                 <AppIcon name="shelves" size={18} />
                 <span>نقل إلى رف</span>
@@ -256,7 +256,7 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
                 type="button"
                 role="menuitem"
                 onClick={handleRemoveClick}
-                className="tz-danger-text w-full rounded-md flex items-center gap-2.5 px-3 min-h-[44px] font-label text-label-md text-right hover:bg-surface-container transition-colors cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                className="tz-danger-text w-full rounded-md flex items-center gap-2.5 px-3 min-h-[48px] font-label text-label-md text-start hover:bg-surface-container transition-colors cursor-pointer focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
               >
                 <AppIcon name="delete_outline" size={18} />
                 <span>إزالة</span>

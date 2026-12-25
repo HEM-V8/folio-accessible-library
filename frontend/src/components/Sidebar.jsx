@@ -27,7 +27,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
           <Link
             to="/"
             aria-label="مكتبة فوليو — العودة إلى لوحة المكتبة"
-            className="flex min-w-0 items-center gap-2.5 rounded-xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="flex min-h-[48px] min-w-[48px] items-center gap-2.5 rounded-xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span
               aria-hidden="true"
@@ -47,7 +47,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
             aria-controls="tz-sidebar"
             aria-expanded={isOpen}
             aria-label="طي القائمة الجانبية"
-            className="group -ml-1 -my-1 inline-flex h-12 w-12 min-w-[48px] min-h-[48px] shrink-0 items-center justify-center rounded-xl tz-muted hover:text-primary transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="group inline-flex h-12 w-12 min-w-[48px] min-h-[48px] shrink-0 items-center justify-center rounded-xl tz-muted hover:text-primary transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span
               aria-hidden="true"
@@ -76,7 +76,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
           <Link
             to="/"
             aria-current={isAllBooks ? 'page' : undefined}
-            className="tz-nav-item rounded-xl flex items-center gap-3 pr-4 pl-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
             <AppIcon name="library_books" size={20} className="shrink-0" />
             <span>كل الكتب</span>
@@ -85,7 +85,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
           <Link
             to="/shelves"
             aria-current={isShelves ? 'page' : undefined}
-            className="tz-nav-item rounded-xl flex items-center gap-3 pr-4 pl-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
             <AppIcon name="shelves" size={20} className="shrink-0" />
             <span>الأرفف الافتراضية</span>
@@ -95,7 +95,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
             type="button"
             onClick={handleFavorites}
             aria-disabled="true"
-            className="tz-nav-item w-full rounded-xl flex items-center gap-3 pr-4 pl-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            className="tz-nav-item w-full rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
             <AppIcon name="bookmark" size={20} className="shrink-0" />
             <span>المفضلة</span>
@@ -116,7 +116,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
         <Link
           to="/settings"
           aria-current={isSettings ? 'page' : undefined}
-          className="tz-nav-item rounded-xl flex items-center gap-3 pr-4 pl-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+          className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
         >
           <AppIcon name="settings" size={20} className="shrink-0" />
           <span>الإعدادات</span>

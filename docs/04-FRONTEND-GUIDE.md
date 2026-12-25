@@ -79,7 +79,7 @@ flowchart TD
 
 - Values clamp to `90–150` in steps of `10`; default is `100`.
 - Settings persist in `localStorage` under `folio-accessibility-settings`.
-- `AccessibilityProvider` synchronizes body classes: `scale-90`…`scale-150` (omitted at 100), `high-contrast`, `comfort-dark`, and `dyslexic-font`.
+- `AccessibilityProvider` writes `--folio-font-scale` to `document.documentElement` and synchronizes body classes: `scale-90`…`scale-150` (omitted at 100), `high-contrast`, `comfort-dark`, and `dyslexic-font`. Root typography uses the inline variable; matching body scale classes remain for reader/content calculations.
 - `highContrast` currently toggles **both** `high-contrast` and `comfort-dark`; there is no separate theme switch.
 - `AccessibilityPopover` provides A-/A+ controls, Comfort Dark and dyslexia-font switches, and a link to `/settings`.
 - The reader has its own page/document zoom (`50%–350%`) independent of the global text scale.
@@ -102,34 +102,42 @@ Defined as Tailwind v4 `@theme` variables in `src/index.css`.
 
 | Role | Light (Warm Archival) | Comfort Dark / `high-contrast` |
 | :--- | :--- | :--- |
-| `primary` | `#0f5c7a` | `#38bdf8` |
+| `primary` | `#0b4b63` | `#7dd3fc` |
 | `on-primary` | `#ffffff` | `#0f172a` |
-| `primary-hover` | `#0b465e` | `#7dd3fc` |
+| `primary-hover` | `#083d50` | `#bae6fd` |
 | `primary-container` | `#f3fafc` | `#102733` |
+| `on-primary-container` | `#0b3b4f` | `#e0f2fe` |
 | `surface` | `#f8f6f0` | `#14171d` |
 | `on-surface` | `#1e293b` | `#f8fafc` |
 | `surface-card` | `#ffffff` | `#1e222b` |
 | `surface-container` | `#f2efe8` | `#262b36` |
 | `surface-container-high` | `#e5e0d5` | `#2e3440` |
-| `on-surface-muted` | `#3f4a5a` | `#cbd5e1` |
-| `outline` / `outline-strong` | `#64748b` / `#1e293b` | `#94a3b8` |
-| `success` / `on-success` | `#166534` / `#ffffff` | `#34d399` / `#052e22` |
-| `hc-accent` / `hc-on-accent` | — | `#f59e0b` / `#14171d` |
-| `hc-muted` / `hc-border` | — | `#cbd5e1` / `#2e3440` |
+| `on-surface-muted` | `#364152` | `#cbd5e1` |
+| `outline` / `outline-strong` | `#3b4654` / `#1e293b` | `#cbd5e1` / `#e2e8f0` |
+| `success` / `on-success` | `#14532d` / `#ffffff` | `#4ade80` / `#052e22` |
+| `success-hover` | `#0f3f22` | `#6ee7b7` |
+| `hc-accent` / `hc-on-accent` | — | `#fbbf24` / `#14171d` |
+| `hc-muted` / `hc-border` | — | `#cbd5e1` / `#2e3440` (`#94a3b8` in `high-contrast`) |
 
-Computable contrast checks for key pairs:
+Related `arch-*` and `--set-*` variables mirror this palette for the warm paper/shelf and Settings surfaces, with matching dark overrides. `.tz-shell` scopes its own `--tz-*` and `--color-*` overrides for the library layout.
 
-- Light: white on `primary` `7.41:1`; `primary` on `surface` `6.86:1`; `on-surface` on `surface` `13.54:1`; muted on `surface` `8.31:1`; white on `success` `7.13:1`.
-- Comfort Dark: `on-surface` on `surface` `17.15:1`; muted on `surface` `12.09:1`; `primary` on `surface` `8.38:1`; `on-primary` on `primary` `8.33:1`; accent on `surface` `8.36:1`.
+Computable contrast checks for key pairs (all ≥ 7:1):
 
-These numbers do not establish AAA contrast for every pair: for example, light `outline` (`#64748b`) on `surface` is about `4.40:1` and is used for secondary text/borders in places. Related `arch-*` and `--set-*` variables define the warm paper/shelf palette and are remapped for the dark theme.
+- Light: white on `primary` `9.54:1`; `primary` on `surface` `8.83:1`; `on-surface` on `surface` `13.54:1`; muted on `surface` `9.55:1`; muted on `surface-container-high` `7.84:1`; `outline` on `surface` `8.87:1`; `outline` on `surface-container-high` `7.29:1`; white on `success` `9.11:1`; amber on `surface` `8.67:1`.
+- Comfort Dark: `on-surface` on `surface` `17.15:1`; muted on `surface` `12.09:1`; `primary` on `surface` `10.76:1`; `on-primary` on `primary` `10.71:1`; `hc-accent` on `surface` `10.75:1` on `surface-container-high` `7.48:1`.
+- Reader chrome (`.rpdf-shell`): ink `#f1f1f1` on toolbar `#38383d` `10.32:1`; muted `#d4d4dc` on toolbar `7.91:1`; accent `#80d5fc` on toolbar `7.13:1`; page-muted `#475569` on white pages `7.58:1`. Dark-canvas status text uses `.rpdf-muted`, not `.rpdf-page-muted`.
+
+These checks cover token pairs used for text and focus/active accents; they do not automatically verify third-party PDF page imagery, publisher EPUB artwork, or all browser-native control rendering.
 
 ## Typography, Scaling, and Focus
 
-- Tailwind typography tokens range from 14–18px (`text-mono-badge` 14px, `text-label-md` 15px, `text-body-md` 16px, `text-body-lg`/`text-title-md`/`text-label-lg` 18px, up to 36px display). The 18px minimum base requirement is therefore **not met by every token**; global font scaling is the mitigation.
+- `html` sets `font-size: calc(112.5% * var(--folio-font-scale, 1))` (18px at the browser's 16px default and 100% scale; 90%–150% user scaling) and `body` is `1rem`. Typography tokens are rem-based and start at `1rem` (18px at 100%): `text-body-md`, `text-title-md`, `text-label-md`, `text-label-lg`, `text-mono-badge`, and `text-latin-body`; larger tokens are `text-body-lg` 1.125rem, `text-title-lg`/`text-latin-title` 1.25rem, `text-headline-lg` 1.5rem, `text-display-lg-mobile` 1.75rem, and `text-display-lg` 2rem. At 150% the base is 27px and the display token is 54px.
+- `@theme` sets `--spacing: 4px`, so numeric spacing and target utilities remain in fixed px while typography and rem-based layout text scale. Explicit 48px target utilities use px and do not grow/shrink with root font size.
 - `font-body`/`font-title`/`font-headline` use Cairo, `font-mono` uses Source Code Pro, and reader prose has dedicated Amiri/Merriweather families.
 - `.dyslexic-font` selects a dyslexia-friendly font stack and increases reader prose spacing/line height.
-- Interactive elements generally use `min-h-[48px]` and `min-w-[48px]`, visible `focus-visible` outlines (`outline-4` with offset), and logical right/left skip links.
+- Reader prose uses `calc(22px * var(--reader-scale) * var(--folio-font-scale))` (26px in accessible mode) over the root scale, so reader zoom and global text scale compose. `.kindle-reading-copy` follows the same formula.
+- Global base rules give `button`, `[role="button"]`, and `select` `min-width`/`min-height` 48px, and give visible text inputs/textareas `min-height: 48px` (checkbox, radio, file, and hidden inputs are excluded). Links and custom controls explicitly use `min-h-[48px]`/`min-w-[48px]`; checkbox/radio targets are wrapped in 48×48px labels. The reader sidebar is fixed at 272px from `top: 48px`, with `100vh - 48px` height; reader toolbar controls are 48px square/height with label text wrapping where needed.
+- Focus styles use visible `outline-4` with offsets; skip links use logical `start-4` positioning so RTL and LTR mirror correctly. High-contrast mode strengthens borders to `#94a3b8`.
 - Utility classes `arch-teal-btn`, `arch-outline-btn`, `arch-card`, `arch-soft-pill`, `arch-ink`, `arch-ink-muted`, `hc-card`, `hc-text`, and related classes bridge the warm palette and dark theme.
 
 ## HOF Usage
@@ -200,7 +208,7 @@ Shared higher-order functions are documented with full contracts in [`06-HOF-ARC
 
 - No frontend automated test suite is configured; verification is lint/build plus any backend smoke tests and manual/browser checks.
 - TTS depends on `speechSynthesis` voices/locales and voice search on browser `SpeechRecognition`; both degrade with announcements, not full feature parity.
-- Full WCAG 2.2 AAA is not established for every token/control: some typography tokens are below 18px, some secondary palette uses are below 7:1, and reader zoom/Fit Width controls use min dimensions of 44px while surrounding toolbar buttons use 48px.
+- CSS tokens and base control rules now target 7:1 text contrast, an 18px minimum `1rem` typography base with 90%–150% scaling, and 48×48px interactive targets (including reader zoom/Fit Width controls). This is not a claim of full WCAG 2.2 AAA conformance: there is no automated axe/browser/screen-reader suite, manual keyboard/focus-order, responsive reflow at 320px and 150% text, RTL/LTR mirroring, and real TTS/voice behavior still require human verification. Third-party PDF page imagery and embedded EPUB artwork are outside UI token guarantees; use the reader's accessible text/contrast modes where available.
 - Focus trapping is passed only by `BookDetailsDrawer` and `ScanFoldersModal`; other Escape/arrow consumers do not trap Tab, and the reader TOC is a popover rather than a modal.
 - Browser-directory scanning cannot supply arbitrary absolute paths; upload is the browser path, and native Electron folder selection requires `window.electronAPI`.
 - The legacy `BookDetails.jsx` remains in `src/screens/` but is not routed; do not link to `/book/:id`.

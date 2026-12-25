@@ -87,7 +87,7 @@ function MoveToShelfDialog({ books }) {
 
         {isBatch ? (
           <div className="hc-card bg-surface-container border border-surface-container-high rounded-md p-gutter-md flex items-center gap-gutter-lg">
-            <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border border-surface-container-high bg-arch-oak-light flex items-center justify-center text-primary shrink-0">
+            <div className="w-20 aspect-[2/3] rounded-sm overflow-hidden border border-surface-container-high bg-surface-container flex items-center justify-center text-primary shrink-0">
               <AppIcon name="library_books" size={32} />
             </div>
             <div className="flex flex-col gap-gutter-xs min-w-0 flex-1">
@@ -119,7 +119,7 @@ function MoveToShelfDialog({ books }) {
             </div>
             <div
               dir={isArabicBook ? 'rtl' : 'ltr'}
-              className={`flex flex-col gap-gutter-xs min-w-0 flex-1 ${isArabicBook ? 'text-right lang-ar' : 'text-left lang-latin'}`}
+              className={`flex flex-col gap-gutter-xs min-w-0 flex-1 text-start ${isArabicBook ? 'lang-ar' : 'lang-latin'}`}
             >
               <div className="flex flex-wrap items-center gap-gutter-sm">
                 <span
@@ -231,7 +231,7 @@ function MoveToShelfDialog({ books }) {
                 value={newShelfName}
                 onChange={(event) => setNewShelfName(event.target.value)}
                 placeholder="أدخل اسم الرف الجديد..."
-                className="flex-1 min-h-[52px] px-4 py-2 bg-surface-card border border-surface-container-high rounded-md font-body text-body-lg text-on-surface focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
+                className="flex-1 min-h-[52px] px-4 py-2 bg-surface-card border border-surface-container-high rounded-md font-body text-body-lg text-on-surface placeholder:text-on-surface-muted focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
               />
               <button
                 type="submit"

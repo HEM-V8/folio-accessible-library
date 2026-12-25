@@ -2,7 +2,7 @@ import AppIcon from './AppIcon'
 import { useLibrary } from '../context/LibraryContext'
 
 const actionButton =
-  'inline-flex items-center justify-center gap-2 min-h-[52px] px-4 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2'
+  'inline-flex items-center justify-center gap-2 min-h-[52px] min-w-[48px] px-4 rounded-md font-label text-label-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2'
 
 function formatSelectedCount(count) {
   if (count === 1) return 'كتاب واحد محدد'
