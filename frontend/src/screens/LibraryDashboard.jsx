@@ -41,7 +41,7 @@ function ContinueReadingCard({ book, onContinue }) {
           type="button"
           onClick={onContinue}
           aria-label={`متابعة قراءة كتاب ${title}`}
-          className="w-11 aspect-[2/3] rounded-sm overflow-hidden bg-surface-container shrink-0 shadow-sm focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+          className="w-12 min-w-[48px] min-h-[48px] aspect-[2/3] rounded-sm overflow-hidden bg-surface-container shrink-0 shadow-sm focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
         >
           {showCover ? (
             <img
@@ -163,7 +163,7 @@ export default function LibraryDashboard() {
     <>
       <a
         href="#tz-main-canvas"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:right-4 focus:z-50 focus:px-4 focus:py-2 tz-teal-btn focus:rounded-md focus:font-label focus:text-label-md focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-50 focus:inline-flex focus:items-center focus:justify-center focus:min-h-[48px] focus:min-w-[48px] focus:px-4 focus:py-2 tz-teal-btn focus:rounded-md focus:font-label focus:text-label-md focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
       >
         انتقل إلى شبكة الكتب
       </a>

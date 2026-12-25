@@ -4,7 +4,7 @@ import AppIcon from './AppIcon'
 import { useLibrary } from '../context/LibraryContext'
 
 const pillButton =
-  'inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
+  'inline-flex items-center justify-center gap-2 min-h-[48px] min-w-[48px] px-4 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
 
 const iconButton =
   'inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
@@ -187,7 +187,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
             <form
               role="search"
               onSubmit={(event) => event.preventDefault()}
-              className="flex-1 max-w-xl flex items-center bg-surface-card border border-surface-container-high hover:border-primary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 rounded-full ps-4 pe-1 h-12 gap-2.5 shadow-sm transition-all"
+              className="flex-1 max-w-xl flex items-center bg-surface-card border border-surface-container-high hover:border-primary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 rounded-full ps-4 pe-1 min-h-[52px] gap-2.5 shadow-sm transition-all"
             >
               <AppIcon name="search" size={20} className="tz-muted shrink-0" />
               <label htmlFor="library-search-input" className="sr-only">

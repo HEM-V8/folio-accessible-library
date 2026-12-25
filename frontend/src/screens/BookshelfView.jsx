@@ -78,11 +78,11 @@ function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails, pr
             />
           ) : (
             <span
-              className="w-full h-full flex flex-col items-center justify-center bg-arch-oak-light text-secondary/70"
+              className="w-full h-full flex flex-col items-center justify-center bg-surface-container text-on-surface-muted"
               aria-hidden="true"
             >
-              <span className="font-headline text-display-sm">{title.trim().charAt(0)}</span>
-              <span className="font-label text-label-sm mt-1">{book.format}</span>
+              <span className="font-headline text-display-lg-mobile">{title.trim().charAt(0)}</span>
+              <span className="font-label text-label-md mt-1">{book.format}</span>
             </span>
           )}
         </button>
@@ -92,7 +92,7 @@ function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails, pr
           onClick={() => onDetails(book)}
           aria-label={`خيارات كتاب ${title} — التفاصيل أو النقل إلى رف`}
           aria-haspopup="dialog"
-          className="arch-more-btn absolute top-2.5 left-2.5 min-w-[48px] min-h-[48px] rounded-full inline-flex items-center justify-center focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+          className="arch-more-btn absolute top-2.5 start-2.5 min-w-[48px] min-h-[48px] rounded-full inline-flex items-center justify-center focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
         >
           <AppIcon name="more_horiz" size={20} />
         </button>
@@ -100,7 +100,7 @@ function ShelfBookCard({ book, isDragging, onDragStart, onDragEnd, onDetails, pr
         <label
           className={`arch-select-control ${
             isSelectionMode ? 'is-visible' : ''
-          } ${isSelected ? 'is-checked' : ''} absolute bottom-2.5 right-2.5 z-10 inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full cursor-pointer focus-within:outline focus-within:outline-4 focus-within:outline-offset-2 focus-within:outline-primary`}
+          } ${isSelected ? 'is-checked' : ''} absolute bottom-2.5 end-2.5 z-10 inline-flex items-center justify-center min-w-[48px] min-h-[48px] rounded-full cursor-pointer focus-within:outline focus-within:outline-4 focus-within:outline-offset-2 focus-within:outline-primary`}
         >
           <input
             type="checkbox"
@@ -223,7 +223,7 @@ export default function BookshelfView() {
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
       <a
         href="#bookshelf-main"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-50 focus:px-gutter-lg focus:py-3 arch-teal-btn focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-50 focus:inline-flex focus:items-center focus:justify-center focus:min-h-[48px] focus:min-w-[48px] focus:px-gutter-lg focus:py-3 arch-teal-btn focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-outline-strong"
       >
         انتقل إلى الأرفف
       </a>
@@ -394,7 +394,7 @@ export default function BookshelfView() {
                                   key={`${book.id}-meta`}
                                   dir={isArabic ? 'rtl' : 'ltr'}
                                   className={`book-slot-col flex flex-col gap-1 ${
-                                    isArabic ? 'lang-ar text-right' : 'lang-latin text-left'
+                                    isArabic ? 'lang-ar text-start' : 'lang-latin text-start'
                                   }`}
                                 >
                                   <h3 className="font-title text-title-md arch-ink title-clamp-2">

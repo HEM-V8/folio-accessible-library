@@ -155,7 +155,7 @@ export default function Settings() {
     <div className="set-shell min-h-screen font-body antialiased">
       <a
         href="#settings-main"
-        className="set-accent-btn sr-only focus:not-sr-only focus:fixed focus:top-4 focus:right-4 focus:z-50 focus:px-gutter-lg focus:py-3 focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
+        className="set-accent-btn sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-50 focus:inline-flex focus:items-center focus:justify-center focus:min-h-[48px] focus:min-w-[48px] focus:px-gutter-lg focus:py-3 focus:rounded-md focus:font-label focus:text-label-lg focus:outline focus:outline-4 focus:outline-offset-2 focus:outline-primary"
       >
         انتقل إلى الإعدادات
       </a>
@@ -226,7 +226,7 @@ export default function Settings() {
                 type="button"
                 aria-pressed={!highContrast}
                 onClick={() => selectTheme(false)}
-                className="set-theme-card set-pill-btn min-h-[72px] p-gutter-md rounded-md flex items-center justify-between gap-gutter-sm text-right transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="set-theme-card set-pill-btn min-h-[72px] p-gutter-md rounded-md flex items-center justify-between gap-gutter-sm text-start transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="flex flex-col gap-0.5">
                   <span className="font-title text-title-md set-ink">ورق دافئ</span>
@@ -248,7 +248,7 @@ export default function Settings() {
                 type="button"
                 aria-pressed={highContrast}
                 onClick={() => selectTheme(true)}
-                className="set-theme-card set-pill-btn min-h-[72px] p-gutter-md rounded-md flex items-center justify-between gap-gutter-sm text-right transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                className="set-theme-card set-pill-btn min-h-[72px] p-gutter-md rounded-md flex items-center justify-between gap-gutter-sm text-start transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
               >
                 <span className="flex flex-col gap-0.5">
                   <span className="font-title text-title-md set-ink">تباين ليلي مريح</span>
@@ -261,7 +261,7 @@ export default function Settings() {
                   />
                   <span
                     className="w-6 h-6 rounded-full border border-outline"
-                    style={{ backgroundColor: '#F59E0B' }}
+                    style={{ backgroundColor: '#FBBF24' }}
                   />
                 </span>
               </button>

@@ -109,7 +109,7 @@ export default function AccessibilityPopover({
         <aside
           id={id}
           aria-label="خيارات إمكانية الوصول والإعدادات"
-          className={`absolute left-0 top-[calc(100%+8px)] z-50 w-80 max-w-[calc(100vw-2rem)] border border-surface-container-high bg-surface-card text-on-surface rounded-md p-gutter-md ${popoverShadow} flex flex-col gap-gutter-sm`}
+          className={`absolute end-0 top-[calc(100%+8px)] z-50 w-80 max-w-[calc(100vw-2rem)] border border-surface-container-high bg-surface-card text-on-surface rounded-md p-gutter-md ${popoverShadow} flex flex-col gap-gutter-sm`}
         >
           <div className="flex flex-col gap-1.5">
             <span className="font-label text-label-md text-on-surface lang-ar">حجم النص</span>

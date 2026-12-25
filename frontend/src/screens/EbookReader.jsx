@@ -19,7 +19,7 @@ const BOOK_CONTENT = {
     dir: "rtl",
     lang: "ar",
     fontClass: "font-reading-ar",
-    alignClass: "text-right",
+    alignClass: "text-start",
     badgeText: "[AR] RTL — Amiri",
     badgeClasses: "bg-badge-ar-bg text-badge-ar-text border-badge-ar-border",
     chapter: "الفصل الأول: موكب في إيرهنرانغ",
@@ -39,7 +39,7 @@ const BOOK_CONTENT = {
     dir: "ltr",
     lang: "fr",
     fontClass: "font-reading-latin",
-    alignClass: "text-left",
+    alignClass: "text-start",
     badgeText: "[FR] LTR — Merriweather",
     badgeClasses:
       "bg-badge-latin-bg text-badge-latin-text border-badge-latin-border",
@@ -60,7 +60,7 @@ const BOOK_CONTENT = {
     dir: "ltr",
     lang: "en",
     fontClass: "font-reading-latin",
-    alignClass: "text-left",
+    alignClass: "text-start",
     badgeText: "[EN] LTR — Merriweather",
     badgeClasses:
       "bg-badge-latin-bg text-badge-latin-text border-badge-latin-border",
@@ -98,13 +98,13 @@ const PDF_SCROLL_SUPPRESSION_MS = 1400;
 const DEFAULT_PAGE_ASPECT = 1 / 1.414;
 
 const RPDF_TOOL_BTN =
-  "rpdf-tool-btn inline-flex items-center justify-center h-9 min-w-[48px] rounded-lg px-3 font-label text-[13px] font-semibold shrink-0 whitespace-nowrap";
+  "rpdf-tool-btn inline-flex items-center justify-center h-12 min-h-[48px] min-w-[48px] rounded-lg px-3 font-label text-label-md font-semibold shrink-0 whitespace-nowrap";
 
 const RPDF_PILL_BTN =
-  "rpdf-pill-btn inline-flex items-center justify-center gap-2 h-9 min-w-[48px] rounded-lg px-3 font-label text-[13px] font-semibold shrink-0 whitespace-nowrap";
+  "rpdf-pill-btn inline-flex items-center justify-center gap-2 h-12 min-h-[48px] min-w-[48px] rounded-lg px-3 font-label text-label-md font-semibold shrink-0 whitespace-nowrap";
 
 const RPDF_SEARCH_BTN =
-  "rpdf-tool-btn inline-flex items-center justify-center h-10 w-10 min-h-0 min-w-0 shrink-0 rounded-md";
+  "rpdf-tool-btn inline-flex items-center justify-center h-12 w-12 min-h-[48px] min-w-[48px] shrink-0 rounded-md";
 
 function absolutizeCoverUrls(doc) {
   const origin = API_ORIGIN.replace(/\/$/, "");
@@ -1143,7 +1143,7 @@ function ReaderContent({ book }) {
     >
       <a
         href="#reading-page"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:right-4 focus:z-50 focus:px-gutter-lg focus:py-3 rpdf-tool-btn focus:rounded-md focus:font-label focus:text-label-lg focus:bg-[#38383D] focus:text-[#F1F1F1]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:start-4 focus:z-50 focus:inline-flex focus:items-center focus:justify-center focus:min-h-[48px] focus:min-w-[48px] focus:px-gutter-lg focus:py-3 rpdf-tool-btn focus:rounded-md focus:font-label focus:text-label-lg focus:bg-[#38383D] focus:text-[#F1F1F1]"
       >
         انتقل إلى نص القراءة
       </a>
@@ -1275,7 +1275,7 @@ function ReaderContent({ book }) {
             >
               <span
                 aria-hidden="true"
-                className="font-mono text-[24px] font-bold leading-none"
+                className="font-mono text-title-lg font-bold leading-none"
               >
                 -
               </span>
@@ -1310,7 +1310,7 @@ function ReaderContent({ book }) {
             >
               <span
                 aria-hidden="true"
-                className="font-mono text-[24px] font-bold leading-none"
+                className="font-mono text-title-lg font-bold leading-none"
               >
                 +
               </span>
@@ -1388,9 +1388,9 @@ function ReaderContent({ book }) {
               id="reader-search-bar"
               role="search"
               aria-label="البحث داخل الكتاب"
-              className="rpdf-search-card absolute top-3 right-4 z-20 flex h-11 w-[460px] max-w-[calc(100%-2rem)] items-center gap-1.5 rounded-md px-1.5"
+              className="rpdf-search-card absolute top-3 start-4 z-20 flex min-h-[52px] w-[460px] max-w-[calc(100%-2rem)] items-center gap-1.5 rounded-md px-1.5"
             >
-              <div className="relative h-10 min-w-0 flex-1">
+              <div className="relative h-12 min-w-0 flex-1">
                 <AppIcon
                   name="search"
                   size={18}
@@ -1408,7 +1408,7 @@ function ReaderContent({ book }) {
                   onChange={handleSearchQueryChange}
                   onKeyDown={handleSearchKeyDown}
                   placeholder="ابحث داخل الكتاب..."
-                  className="rpdf-input h-10 w-full ps-9 pe-3 font-body text-body-md"
+                  className="rpdf-input h-12 w-full ps-9 pe-3 font-body text-body-md"
                 />
               </div>
 
@@ -1470,7 +1470,7 @@ function ReaderContent({ book }) {
               {pdfLoading && !pdfDoc ? (
                 <p
                   role="status"
-                  className="rpdf-page-muted text-center font-body text-body-lg py-gutter-xl"
+                  className="rpdf-muted text-center font-body text-body-lg py-gutter-xl"
                 >
                   جارٍ تحميل صفحات PDF الأصلية...
                 </p>
@@ -1604,7 +1604,7 @@ function ReaderContent({ book }) {
           )}
 
           {!isPdf && contentError && chapters.length === 0 ? (
-            <p role="status" className="rpdf-page-muted font-label text-label-md">
+            <p role="status" className="rpdf-muted font-label text-label-md">
               تعذّر تحميل محتوى الكتاب الأصلي — يُعرض نص معاينة مؤقت.
             </p>
           ) : null}
