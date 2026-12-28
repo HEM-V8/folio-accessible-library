@@ -8,7 +8,7 @@ const THUMBNAIL_ROOT_MARGIN = '120px 0px'
 const SIDEBAR_TABS = [
   {
     key: 'thumbs',
-    label: 'مصغرات الصفحات',
+    label: 'المصغرات',
     tabId: 'reader-sidebar-tab-thumbs',
     panelId: 'reader-sidebar-panel-thumbs',
   },
@@ -19,6 +19,18 @@ const SIDEBAR_TABS = [
     panelId: 'reader-sidebar-panel-toc',
   },
 ]
+
+function getPreferredScrollBehavior() {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.matchMedia !== 'function'
+  ) {
+    return 'auto'
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 'auto'
+    : 'smooth'
+}
 
 function createPageNumbers(totalPages) {
   const count = Math.max(0, Math.floor(Number(totalPages) || 0))
@@ -51,7 +63,7 @@ function SidebarTabs({ activeTab, onChange }) {
     <div
       role="tablist"
       aria-label="تبديل عرض الشريط الجانبي"
-      className="grid grid-cols-2 border-b border-arch-border"
+      className="grid shrink-0 grid-cols-2 border-t border-white/10 bg-[#242427]"
     >
       {SIDEBAR_TABS.map((tab, index) => {
         const isActive = tab.key === activeTab
@@ -69,10 +81,10 @@ function SidebarTabs({ activeTab, onChange }) {
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={handleKeyDown}
-            className={`min-h-[48px] min-w-[48px] px-2 py-2 border-b-2 font-label text-label-md lang-ar whitespace-normal text-center transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-[-4px] focus-visible:outline-primary ${
+            className={`min-h-12 border-t-2 px-2 py-2 text-center font-label text-label-md whitespace-normal transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC] ${
               isActive
-                ? 'border-primary bg-primary/5 text-primary'
-                : 'border-transparent text-on-surface-muted hover:bg-surface-container hover:text-on-surface'
+                ? 'border-[#80D5FC] bg-[#80D5FC]/10 text-[#80D5FC]'
+                : 'border-transparent text-[#D4D4DC] hover:bg-white/10 hover:text-[#F1F1F1]'
             }`}
           >
             {tab.label}
@@ -89,10 +101,10 @@ function ThumbnailSkeleton() {
       aria-hidden="true"
       className="absolute inset-0 flex flex-col items-center justify-center gap-1.5 p-2"
     >
-      <span className="block h-1 w-8 rounded-full bg-primary/35" />
-      <span className="block h-1 w-12 rounded-full bg-surface-container-high" />
-      <span className="block h-1 w-10 rounded-full bg-surface-container-high" />
-      <span className="block h-1 w-11 rounded-full bg-surface-container-high" />
+      <span className="block h-1 w-8 rounded-full bg-[#80D5FC]/40" />
+      <span className="block h-1 w-12 rounded-full bg-white/15" />
+      <span className="block h-1 w-10 rounded-full bg-white/15" />
+      <span className="block h-1 w-11 rounded-full bg-white/15" />
     </span>
   )
 }
@@ -138,8 +150,9 @@ function ThumbnailCanvas({ pdfDoc, pageNumber }) {
     <span className="absolute inset-1.5 flex items-center justify-center">
       <canvas
         ref={canvasRef}
+        dir="ltr"
         aria-hidden="true"
-        className={`block h-full w-full object-contain transition-opacity duration-state-change ease-state-change ${
+        className={`block h-full w-full bg-white object-contain transition-opacity duration-state-change ease-state-change ${
           isReady ? 'opacity-100' : 'opacity-0'
         }`}
       />
@@ -164,11 +177,15 @@ function PageThumbnail({
       aria-label={`${pageLabelPrefix}${pageNumber}`}
       aria-current={isActive ? 'page' : undefined}
       onClick={() => onSelectPage?.(pageNumber)}
-      className="group flex flex-col items-center gap-1.5 rounded-sm focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      className="group flex w-full flex-col items-center gap-1.5 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#80D5FC]"
     >
       <span
         data-active={isActive ? 'true' : 'false'}
-        className="reader-thumb-card relative block aspect-[3/4] w-full overflow-hidden rounded-sm p-1.5"
+        className={`relative block aspect-[3/4] w-full overflow-hidden rounded-sm border p-1.5 transition-colors duration-state-change ease-state-change ${
+          isActive
+            ? 'border-[#80D5FC] bg-[#323236] shadow-[0_0_0_3px_rgba(128,213,252,0.22)]'
+            : 'border-white/15 bg-[#323236] group-hover:border-[#80D5FC]/70'
+        }`}
       >
         {isVisible ? (
           <ThumbnailCanvas pdfDoc={pdfDoc} pageNumber={pageNumber} />
@@ -177,8 +194,10 @@ function PageThumbnail({
         )}
       </span>
       <span
-        className={`font-mono text-mono-badge tabular-nums transition-colors duration-state-change ease-state-change ${
-          isActive ? 'font-bold text-primary' : 'text-on-surface-muted'
+        className={`w-full text-center font-mono text-mono-badge tabular-nums transition-colors duration-state-change ease-state-change ${
+          isActive
+            ? 'font-bold text-[#80D5FC]'
+            : 'text-[#D4D4DC] group-hover:text-[#F1F1F1]'
         }`}
       >
         {pageNumber}
@@ -190,7 +209,6 @@ function PageThumbnail({
 function ThumbnailPanel({
   active,
   pdfDoc,
-  isPdf,
   loading,
   totalPages,
   currentPage,
@@ -253,30 +271,37 @@ function ThumbnailPanel({
     const activeCard = scrollRef.current?.querySelector(
       `[data-thumb-page="${currentPage}"]`,
     )
-    activeCard?.scrollIntoView?.({ block: 'nearest' })
+    activeCard?.scrollIntoView?.({
+      block: 'nearest',
+      behavior: getPreferredScrollBehavior(),
+    })
   }, [active, currentPage, pdfDoc])
 
   function renderBody() {
     if (!pdfDoc) {
       return (
-        <p role="status" className="font-body text-body-md text-on-surface-muted">
+        <p
+          role="status"
+          className="p-3 font-body text-body-md text-[#D4D4DC]"
+        >
           {loading
             ? 'جارٍ تحميل مصغرات الصفحات...'
-            : isPdf
-              ? 'تعذّر تحميل مصغرات الصفحات.'
-              : 'مصغرات الصفحات متاحة لملفات PDF فقط.'}
+            : 'تعذّر تحميل مصغرات الصفحات.'}
         </p>
       )
     }
     if (pages.length === 0) {
       return (
-        <p role="status" className="font-body text-body-md text-on-surface-muted">
+        <p
+          role="status"
+          className="p-3 font-body text-body-md text-[#D4D4DC]"
+        >
           لا تتوفر صفحات لعرض مصغراتها.
         </p>
       )
     }
     return (
-      <div ref={gridRef} className="grid grid-cols-2 gap-3">
+      <div ref={gridRef} className="grid grid-cols-2 gap-3 p-3">
         {pages.map((pageNumber) => (
           <PageThumbnail
             key={pageNumber}
@@ -303,7 +328,7 @@ function ThumbnailPanel({
       hidden={!active}
       tabIndex={0}
       ref={scrollRef}
-      className="flex-1 overflow-y-auto p-3"
+      className="min-h-0 flex-1 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC]"
     >
       {renderBody()}
     </div>
@@ -318,35 +343,39 @@ function OutlinePanel({ active, items, loading, currentPage, onSelectPage }) {
       aria-labelledby="reader-sidebar-tab-toc"
       hidden={!active}
       tabIndex={0}
-      className="flex-1 overflow-y-auto p-3 flex flex-col gap-1"
+      className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC]"
     >
       {items.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {items.map((item) => {
-            const hasPage = Number.isInteger(item.page) && item.page > 0
-            const isActive = hasPage && item.page === currentPage
+            const hasPage =
+              Number.isInteger(item.pageNumber) && item.pageNumber > 0
+            const isActive = hasPage && item.pageNumber === currentPage
             const depth = Math.max(0, Number(item.depth) || 0)
             return (
-              <li key={item.key}>
+              <li key={item.id}>
                 <button
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   disabled={!hasPage}
                   onClick={() => {
-                    if (hasPage) onSelectPage?.(item.page)
+                    if (hasPage) onSelectPage?.(item.pageNumber)
                   }}
                   style={{
                     paddingInlineStart: `${12 + depth * 16}px`,
                     paddingInlineEnd: '12px',
                   }}
-                  className={`w-full text-start min-h-[48px] py-2 rounded-sm font-body text-body-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-default disabled:opacity-70 ${
+                  className={`flex min-h-12 w-full min-w-0 items-center rounded-md py-2 text-start font-body text-body-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC] disabled:cursor-default disabled:opacity-60 ${
                     isActive
-                      ? 'bg-primary-container text-on-primary-container font-semibold'
-                      : 'text-on-surface hover:bg-surface-container'
+                      ? 'bg-[#80D5FC]/15 font-semibold text-[#80D5FC]'
+                      : 'text-[#F1F1F1] hover:bg-white/10'
                   }`}
                 >
-                  <span dir="auto" className="block text-start">
-                    {item.label}
+                  <span
+                    dir="auto"
+                    className="block min-w-0 text-start whitespace-normal break-words"
+                  >
+                    {item.title}
                   </span>
                 </button>
               </li>
@@ -354,7 +383,7 @@ function OutlinePanel({ active, items, loading, currentPage, onSelectPage }) {
           })}
         </ul>
       ) : (
-        <p role="status" className="font-body text-body-md text-on-surface-muted">
+        <p role="status" className="font-body text-body-md text-[#D4D4DC]">
           {loading
             ? 'جارٍ تحميل فهرس الملف...'
             : 'لا يتوفر فهرس لهذا الملف؛ استخدم مصغرات الصفحات للتنقل.'}
@@ -366,13 +395,11 @@ function OutlinePanel({ active, items, loading, currentPage, onSelectPage }) {
 
 export default function ReaderSidebar({
   dir = 'rtl',
-  bookTitle = '',
   pdfDoc = null,
-  isPdf = false,
   pdfLoading = false,
   totalPages = 0,
   currentPage = 1,
-  pageLabelPrefix = 'Page ',
+  pageLabelPrefix = 'صفحة ',
   tocItems = [],
   tocLoading = false,
   onSelectPage,
@@ -384,22 +411,11 @@ export default function ReaderSidebar({
       id="reader-sidebar"
       dir={dir}
       aria-label="مصغرات الصفحات والفهرس"
-      className="reader-sidebar fixed md:sticky top-12 start-0 md:start-auto z-40 md:z-auto flex h-[calc(100vh-48px)] w-[272px] shrink-0 flex-col overflow-hidden border-e border-arch-border bg-surface text-on-surface shadow-xl md:shadow-none"
+      className="flex min-h-0 min-w-0 flex-col overflow-hidden border-e border-white/10 bg-[#242427] text-[#F1F1F1]"
     >
-      <header className="border-b border-arch-border px-4 py-3">
-        <h2
-          dir="auto"
-          className="truncate font-title text-title-md text-on-surface"
-          title={bookTitle}
-        >
-          {bookTitle}
-        </h2>
-      </header>
-      <SidebarTabs activeTab={activeTab} onChange={setActiveTab} />
       <ThumbnailPanel
         active={activeTab === 'thumbs'}
         pdfDoc={pdfDoc}
-        isPdf={isPdf}
         loading={pdfLoading}
         totalPages={totalPages}
         currentPage={currentPage}
@@ -413,6 +429,7 @@ export default function ReaderSidebar({
         currentPage={currentPage}
         onSelectPage={onSelectPage}
       />
+      <SidebarTabs activeTab={activeTab} onChange={setActiveTab} />
     </aside>
   )
 }

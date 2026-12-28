@@ -2022,3 +2022,8 @@ input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type=
 textarea {
   min-height: 48px;
 }
+
+.reader-search-card input:dir(ltr) {
+  padding-inline-start: 8px;
+  padding-inline-end: 32px;
+}

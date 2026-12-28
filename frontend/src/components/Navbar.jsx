@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import AccessibilityPopover from './AccessibilityPopover'
 import AppIcon from './AppIcon'
+import FilterSortPopover from './FilterSortPopover'
 import { useLibrary } from '../context/LibraryContext'
 
 const pillButton =
@@ -25,7 +26,10 @@ const VOICE_ERROR_MESSAGES = {
 }
 
 const VOICE_SEARCH_FALLBACK_ERROR =
-  'تعذّر بدء البحث الصوتي على هذا الجهاز. تحقّق من إذن الميكروفون أو اكتب في حقل البحث.'
+  'تعذّر بدء البحث الصوتي على هذا الجهاز أو دون اتصال بالإنترنت. تحقّق من إذن الميكروفون أو اكتب في حقل البحث.'
+
+const VOICE_UNSUPPORTED_MESSAGE =
+  'البحث الصوتي غير متاح في هذا المتصفح أو دون اتصال بالإنترنت. يمكنك كتابة بحثك في حقل البحث.'
 
 function resolveVoiceLocale() {
   const primaryLanguage = (document.documentElement.lang || 'ar')
@@ -52,18 +56,26 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
     exitSelectionMode,
   } = useLibrary()
   const [isListening, setIsListening] = useState(false)
+  const [voiceStatus, setVoiceStatus] = useState(null)
+  const searchInputRef = useRef(null)
   const recognitionRef = useRef(null)
+
+  function showVoiceStatus(tone, message) {
+    setVoiceStatus({ tone, message })
+    announce(message)
+  }
 
   function handleVoiceSearch() {
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
     if (!SpeechRecognition) {
-      announce('البحث الصوتي غير مدعوم في هذا المتصفح. يمكنك الكتابة في حقل البحث.')
+      showVoiceStatus('error', VOICE_UNSUPPORTED_MESSAGE)
       return
     }
     if (recognitionRef.current) {
       const activeRecognition = recognitionRef.current
       recognitionRef.current = null
       setIsListening(false)
+      setVoiceStatus(null)
       try {
         activeRecognition.stop()
       } catch {
@@ -79,48 +91,49 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
     recognition.onstart = () => {
       if (recognitionRef.current !== recognition) return
       setIsListening(true)
-      announce('البحث الصوتي قيد الاستماع. انطق عنوان الكتاب أو اسم المؤلف.')
+      showVoiceStatus('listening', 'جارٍ الاستماع... انطق عنوان الكتاب أو اسم المؤلف.')
     }
     recognition.onresult = (event) => {
       if (recognitionRef.current !== recognition) return
       const transcript = event.results?.[0]?.[0]?.transcript?.trim()
       if (!transcript) {
-        announce('لم يُسمع أي كلام. أعد المحاولة أو اكتب في حقل البحث.')
+        showVoiceStatus('error', 'لم يُسمع أي كلام. أعد المحاولة أو اكتب في حقل البحث.')
         return
       }
       setSearchQuery(transcript)
+      setVoiceStatus(null)
       announce(`تم البحث صوتيًا عن: «${transcript}».`)
     }
     recognition.onerror = (event) => {
       if (recognitionRef.current !== recognition || event.error === 'aborted') return
       recognitionRef.current = null
       setIsListening(false)
-      announce(VOICE_ERROR_MESSAGES[event.error] || VOICE_SEARCH_FALLBACK_ERROR)
+      showVoiceStatus('error', VOICE_ERROR_MESSAGES[event.error] || VOICE_SEARCH_FALLBACK_ERROR)
     }
     recognition.onend = () => {
       if (recognitionRef.current !== recognition) return
       recognitionRef.current = null
       setIsListening(false)
+      setVoiceStatus((current) =>
+        current?.tone === 'listening' ? null : current,
+      )
     }
     recognitionRef.current = recognition
     setIsListening(true)
-    announce('جارٍ بدء البحث الصوتي...')
+    showVoiceStatus('listening', 'جارٍ بدء البحث الصوتي...')
     try {
       recognition.start()
     } catch {
       recognitionRef.current = null
       setIsListening(false)
-      announce(VOICE_SEARCH_FALLBACK_ERROR)
+      showVoiceStatus('error', VOICE_SEARCH_FALLBACK_ERROR)
     }
   }
 
   function handleClearSearch() {
     setSearchQuery('')
+    searchInputRef.current?.focus()
     announce('تم مسح البحث وعرض جميع الكتب.')
-  }
-
-  function handleFilterSort() {
-    announce('خيارات التصفية والترتيب ستتوفر قريبًا.')
   }
 
   function handleToggleSelectionMode() {
@@ -172,22 +185,24 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
           className="w-full flex items-center justify-between gap-4"
         >
           <div className="flex items-center gap-3 flex-1 min-w-0">
-            <button
-              id="tz-sidebar-toggle"
-              type="button"
-              aria-pressed={isSidebarOpen}
-              aria-controls="tz-sidebar"
-              aria-label="إظهار أو إخفاء القائمة الجانبية"
-              onClick={onToggleSidebar}
-              className="tz-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] w-12 h-12 rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
-            >
-              <AppIcon name="dock_to_right" size={20} />
-            </button>
+            {!isSidebarOpen ? (
+              <button
+                id="tz-sidebar-toggle"
+                type="button"
+                aria-controls="tz-sidebar"
+                aria-expanded={false}
+                aria-label="إظهار القائمة الجانبية"
+                onClick={onToggleSidebar}
+                className="tz-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] w-12 h-12 rounded-xl shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+              >
+                <AppIcon name="dock_to_right" size={20} />
+              </button>
+            ) : null}
 
             <form
               role="search"
               onSubmit={(event) => event.preventDefault()}
-              className="flex-1 max-w-xl flex items-center bg-surface-card border border-surface-container-high hover:border-primary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 rounded-full ps-4 pe-1 min-h-[52px] gap-2.5 shadow-sm transition-all"
+              className="relative flex-1 max-w-xl flex items-center bg-surface-card border border-surface-container-high hover:border-primary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 rounded-full ps-4 pe-1 min-h-[52px] gap-2.5 shadow-sm transition-all"
             >
               <AppIcon name="search" size={20} className="tz-muted shrink-0" />
               <label htmlFor="library-search-input" className="sr-only">
@@ -195,6 +210,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
               </label>
               <input
                 id="library-search-input"
+                ref={searchInputRef}
                 type="search"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}
@@ -222,26 +238,46 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
                 onClick={handleVoiceSearch}
                 className={`${iconButton} ${
                   isListening
-                    ? 'bg-primary-container text-primary'
+                    ? 'bg-primary-container text-primary ring-2 ring-primary/40'
                     : 'tz-muted hover:text-primary hover:bg-surface-container'
                 }`}
               >
                 <AppIcon name={isListening ? 'graphic_eq' : 'mic'} size={20} />
               </button>
+              {voiceStatus ? (
+                <div
+                  id="tz-voice-status"
+                  className={`absolute start-0 top-[calc(100%+8px)] z-30 w-80 max-w-[calc(100vw-4rem)] min-h-[48px] rounded-xl border p-2 ps-3 pe-2 flex items-center gap-2.5 shadow-lg ${
+                    voiceStatus.tone === 'error'
+                      ? 'border-[var(--tz-danger-border)] bg-[var(--tz-danger-soft)] tz-danger-text'
+                      : 'border-primary/30 bg-primary-container text-primary'
+                  }`}
+                >
+                  <AppIcon
+                    name={voiceStatus.tone === 'error' ? 'warning' : 'graphic_eq'}
+                    size={20}
+                    className={`shrink-0 ${
+                      voiceStatus.tone === 'listening' ? 'motion-safe:animate-pulse' : ''
+                    }`}
+                  />
+                  <p className="min-w-0 flex-1 font-body text-body-md">
+                    {voiceStatus.message}
+                  </p>
+                  <button
+                    type="button"
+                    aria-label="إغلاق إشعار البحث الصوتي"
+                    onClick={() => setVoiceStatus(null)}
+                    className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] shrink-0 rounded-xl transition-colors hover:bg-black/5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                  >
+                    <AppIcon name="close" size={18} />
+                  </button>
+                </div>
+              ) : null}
             </form>
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
-            <button
-              id="tz-filter-btn"
-              type="button"
-              aria-label="تصفية وترتيب الكتب"
-              onClick={handleFilterSort}
-              className={`${pillButton} tz-outline-btn`}
-            >
-              <AppIcon name="tune" size={18} />
-              <span className="hidden lg:inline">تصفية وترتيب</span>
-            </button>
+            <FilterSortPopover triggerClassName={`${pillButton} tz-outline-btn`} />
 
             <button
               id="tz-select-mode-btn"

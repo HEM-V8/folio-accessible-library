@@ -129,6 +129,8 @@ export default function LibraryDashboard() {
     books,
     searchQuery,
     setSearchQuery,
+    formatFilter,
+    setFormatFilter,
     announce,
     openDetailsDrawer,
     openMoveModal,
@@ -151,12 +153,26 @@ export default function LibraryDashboard() {
     [continueBook, filteredBooks],
   )
 
-  const isEmptySearch = books.length > 0 && filteredBooks.length === 0
+  const activeSearch = searchQuery.trim()
+  const hasActiveFormatFilter = formatFilter !== 'all'
+  const hasNoResults = books.length > 0 && filteredBooks.length === 0
 
   function handleContinue(book) {
     const title = formatBookTitle(book.title) || 'كتاب بلا عنوان'
     announce(`متابعة قراءة كتاب «${title}».`)
     navigate(`/reader/${encodeURIComponent(book.id)}`)
+  }
+
+  function handleResetResults() {
+    setSearchQuery('')
+    if (hasActiveFormatFilter) setFormatFilter('all')
+    announce(
+      activeSearch && hasActiveFormatFilter
+        ? 'تم مسح البحث وإلغاء تصفية الصيغة وعرض جميع الكتب.'
+        : hasActiveFormatFilter
+          ? 'تم إلغاء تصفية الصيغة وعرض جميع الكتب.'
+          : 'تم مسح البحث وعرض جميع الكتب.',
+    )
   }
 
   return (
@@ -205,23 +221,22 @@ export default function LibraryDashboard() {
           ))}
         </section>
 
-        {isEmptySearch ? (
+        {hasNoResults ? (
           <div className="tz-book-card p-8 max-w-xl mx-auto text-center flex flex-col items-center gap-4">
             <AppIcon name="search_off" size={48} className="tz-muted" />
             <h3 className="font-title text-title-md tz-ink">
               لم يتم العثور على كتب مطابقة
             </h3>
             <p className="font-body text-body-md tz-muted">
-              {searchQuery.trim()
-                ? `لا توجد نتائج مطابقة لـ «${searchQuery.trim()}». جرّب عبارة بحث أخرى.`
-                : 'لم يتم العثور على كتب مطابقة.'}
+              {activeSearch
+                ? `لا توجد نتائج مطابقة لـ «${activeSearch}». جرّب عبارة بحث أخرى.`
+                : hasActiveFormatFilter
+                  ? `لا توجد كتب بصيغة ${formatFilter} في المكتبة.`
+                  : 'لم يتم العثور على كتب مطابقة.'}
             </p>
             <button
               type="button"
-              onClick={() => {
-                setSearchQuery('')
-                announce('تم مسح البحث وعرض جميع الكتب.')
-              }}
+              onClick={handleResetResults}
               className="tz-teal-btn inline-flex items-center justify-center min-h-[48px] px-5 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
             >
               عرض جميع الكتب
