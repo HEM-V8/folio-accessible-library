@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AppIcon from '../components/AppIcon'
+import ReaderSidebar from '../components/ReaderSidebar'
 import { useLibrary } from '../context/LibraryContext'
+import usePdfOutline from '../hooks/usePdfOutline'
 import { DEFAULT_PDF_ZOOM } from '../hooks/usePdfRenderer'
 import { getBookFileUrl } from '../services/api'
 import { formatBookTitle } from '../utils/bookTitle'
@@ -21,9 +23,22 @@ const PAGE_GAP = 24
 const PAGE_COLUMN_PADDING_Y = 24
 const SCROLL_READING_OFFSET = PAGE_COLUMN_PADDING_Y + 1
 const FALLBACK_PAGE_SIZE = { width: 612, height: 792 }
+const READER_PAGE_LABEL_PREFIX = 'صفحة '
+const SEARCH_DEBOUNCE_MS = 250
+const MAX_SEARCH_RESULTS = 500
 
 const TOOLBAR_BUTTON_CLASS =
   'inline-flex h-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-md font-label text-label-md font-semibold text-[#F1F1F1] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
+
+const HEADER_CONTROL_CLASS =
+  'inline-flex h-8 min-h-8! min-w-8! shrink-0 items-center justify-center gap-1.5 rounded-md font-label text-label-md font-semibold leading-none text-[#F1F1F1] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1] disabled:cursor-not-allowed disabled:opacity-40'
+
+const HEADER_ICON_BUTTON_CLASS = `${HEADER_CONTROL_CLASS} relative w-8 min-w-8 px-0 after:absolute after:-inset-2 after:content-[''] hover:bg-white/10 aria-pressed:bg-white/15 aria-pressed:hover:bg-white/20 aria-expanded:bg-white/15 aria-expanded:hover:bg-white/20`
+
+const SEARCH_CONTROL_CLASS = `${HEADER_ICON_BUTTON_CLASS} disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent`
+
+const VIEW_MENU_ITEM_CLASS =
+  'flex min-h-12 w-full min-w-0 items-center gap-2 rounded-sm px-2.5 text-start font-label text-label-md font-semibold text-[#F1F1F1] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#F1F1F1]'
 
 function clampPage(page, total) {
   const max = Math.max(1, Number(total) || 1)
@@ -46,15 +61,34 @@ function getSavedPage(book) {
   return 1
 }
 
-function getScaledPageSize(baseSize, containerWidth, zoom, fitWidth) {
+function getScaledPageSize(
+  baseSize,
+  containerWidth,
+  zoom,
+  fitWidth,
+  fitPage = false,
+  containerHeight = 0,
+) {
   const baseWidth = Math.max(1, Number(baseSize?.width) || 1)
   const baseHeight = Math.max(1, Number(baseSize?.height) || 1)
-  const available = Math.max(
+  const availableWidth = Math.max(
     280,
-    (containerWidth || 960) - (fitWidth ? 0 : 8),
+    (containerWidth || 960) - (fitWidth || fitPage ? 0 : 8),
   )
-  const fitToWidthScale = available / baseWidth
-  const scale = Math.max(0.4, fitToWidthScale * zoom)
+  const fitToWidthScale = availableWidth / baseWidth
+  let scale
+  if (fitPage) {
+    const availableHeight = Math.max(
+      240,
+      (containerHeight || 720) - PAGE_COLUMN_PADDING_Y * 2,
+    )
+    scale = Math.max(
+      0.25,
+      Math.min(fitToWidthScale, availableHeight / baseHeight),
+    )
+  } else {
+    scale = Math.max(0.4, fitToWidthScale * zoom)
+  }
   return {
     scale,
     width: baseWidth * scale,
@@ -62,16 +96,38 @@ function getScaledPageSize(baseSize, containerWidth, zoom, fitWidth) {
   }
 }
 
-function BackToLibraryLink() {
+function getPreferredScrollBehavior() {
+  if (
+    typeof window === 'undefined' ||
+    typeof window.matchMedia !== 'function'
+  ) {
+    return 'auto'
+  }
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? 'auto'
+    : 'smooth'
+}
+
+function BackToLibraryLink({ compact = false }) {
   return (
     <Link
       to="/"
       aria-label="العودة للمكتبة"
       title="العودة للمكتبة"
-      className={`${TOOLBAR_BUTTON_CLASS} gap-2 px-3`}
+      className={
+        compact
+          ? `${HEADER_ICON_BUTTON_CLASS} xl:w-auto xl:px-2.5`
+          : `${TOOLBAR_BUTTON_CLASS} gap-2 px-3`
+      }
     >
-      <AppIcon name="arrow_forward" size={20} />
-      <span className="whitespace-nowrap">العودة للمكتبة</span>
+      <AppIcon name="arrow_forward" size={compact ? 16 : 20} />
+      <span
+        className={
+          compact ? 'hidden whitespace-nowrap xl:inline' : 'whitespace-nowrap'
+        }
+      >
+        العودة للمكتبة
+      </span>
     </Link>
   )
 }
@@ -84,11 +140,9 @@ function PageButton({ label, icon, onClick, disabled }) {
       title={label}
       onClick={onClick}
       disabled={disabled}
-      className="group inline-flex h-12 min-h-[48px] w-12 min-w-[48px] shrink-0 items-center justify-center rounded-md bg-transparent p-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1] disabled:cursor-not-allowed disabled:opacity-40"
+      className={`${HEADER_CONTROL_CLASS} relative w-8 min-w-8 bg-white/10 px-0 after:absolute after:-inset-2 after:content-[''] hover:bg-white/20`}
     >
-      <span className="flex h-10 w-10 items-center justify-center rounded-md bg-white/10 text-[#F1F1F1] transition-colors group-hover:bg-white/20">
-        <AppIcon name={icon} size={20} />
-      </span>
+      <AppIcon name={icon} size={16} />
     </button>
   )
 }
@@ -97,7 +151,7 @@ function ReaderMessage({ children }) {
   return (
     <main
       dir="rtl"
-      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#2A2A2E] p-6 text-center font-body text-[#F1F1F1]"
+      className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#1E1E20] p-6 text-center font-body text-[#F1F1F1]"
     >
       <p role="status" className="text-body-lg">
         {children}
@@ -113,8 +167,10 @@ function ActivePdfPage({
   totalPages,
   displayTitle,
   containerWidth,
+  containerHeight,
   zoom,
   fitWidth,
+  fitPage,
   onPageSize,
   isCurrent,
 }) {
@@ -141,6 +197,8 @@ function ActivePdfPage({
           containerWidth,
           zoom,
           fitWidth,
+          fitPage,
+          containerHeight,
         )
         await renderPageToCanvas(page, canvas, {
           scale,
@@ -165,8 +223,10 @@ function ActivePdfPage({
     pdfDoc,
     pageNumber,
     containerWidth,
+    containerHeight,
     zoom,
     fitWidth,
+    fitPage,
     onPageSize,
   ])
 
@@ -235,7 +295,19 @@ function ReaderContent({ book }) {
   const [pdfError, setPdfError] = useState('')
   const [pageSizes, setPageSizes] = useState({})
   const [containerWidth, setContainerWidth] = useState(0)
+  const [containerHeight, setContainerHeight] = useState(0)
+  const [isFullscreen, setIsFullscreen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchResults, setSearchResults] = useState([])
+  const [searchIndex, setSearchIndex] = useState(-1)
+  const [searchLoading, setSearchLoading] = useState(false)
+  const [viewMenuOpen, setViewMenuOpen] = useState(false)
   const containerRef = useRef(null)
+  const viewMenuRef = useRef(null)
+  const searchToggleRef = useRef(null)
+  const searchInputRef = useRef(null)
   const saveTimerRef = useRef(null)
   const pendingProgressRef = useRef(null)
   const lastSavedPageRef = useRef(initialPage)
@@ -243,6 +315,7 @@ function ReaderContent({ book }) {
   const programmaticScrollRef = useRef(null)
 
   const fitWidth = zoomMode === 'fit-width'
+  const fitPage = zoomMode === 'fit-page'
 
   const handlePageSize = useCallback((pageNumber, width, height) => {
     if (!(width > 0) || !(height > 0)) return
@@ -300,25 +373,94 @@ function ReaderContent({ book }) {
     const element = containerRef.current
     if (!element) return undefined
 
-    function updateContainerWidth() {
+    function updateContainerSize() {
       const styles = window.getComputedStyle(element)
       const horizontalPadding =
         (Number.parseFloat(styles.paddingLeft) || 0) +
         (Number.parseFloat(styles.paddingRight) || 0)
+      const verticalPadding =
+        (Number.parseFloat(styles.paddingTop) || 0) +
+        (Number.parseFloat(styles.paddingBottom) || 0)
       setContainerWidth(Math.max(0, element.clientWidth - horizontalPadding))
+      setContainerHeight(Math.max(0, element.clientHeight - verticalPadding))
     }
 
-    updateContainerWidth()
+    updateContainerSize()
     if (typeof ResizeObserver === 'undefined') {
-      window.addEventListener('resize', updateContainerWidth)
-      return () => window.removeEventListener('resize', updateContainerWidth)
+      window.addEventListener('resize', updateContainerSize)
+      return () => window.removeEventListener('resize', updateContainerSize)
     }
-    const observer = new ResizeObserver(updateContainerWidth)
+    const observer = new ResizeObserver(updateContainerSize)
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
 
+  useEffect(() => {
+    function syncFullscreen() {
+      setIsFullscreen(Boolean(document.fullscreenElement))
+    }
+    syncFullscreen()
+    document.addEventListener('fullscreenchange', syncFullscreen)
+    return () =>
+      document.removeEventListener('fullscreenchange', syncFullscreen)
+  }, [])
+
+  useEffect(() => {
+    const query = searchQuery.trim().toLocaleLowerCase()
+    if (!searchOpen || !pdfDoc || !query) return undefined
+    let cancelled = false
+    const timeout = window.setTimeout(async () => {
+      if (cancelled) return
+      setSearchLoading(true)
+      const results = []
+      try {
+        const pageCount = pdfDoc.numPages || 0
+        for (
+          let pageNumber = 1;
+          pageNumber <= pageCount && results.length < MAX_SEARCH_RESULTS;
+          pageNumber += 1
+        ) {
+          if (cancelled) return
+          const page = await pdfDoc.getPage(pageNumber)
+          const textContent = await page.getTextContent()
+          if (cancelled) return
+          const text = (textContent.items || [])
+            .map((item) => (typeof item?.str === 'string' ? item.str : ''))
+            .join(' ')
+            .replace(/\s+/g, ' ')
+            .toLocaleLowerCase()
+          let fromIndex = 0
+          while (text && (fromIndex = text.indexOf(query, fromIndex)) !== -1) {
+            results.push({ pageNumber })
+            fromIndex += Math.max(1, query.length)
+            if (results.length >= MAX_SEARCH_RESULTS) break
+          }
+        }
+        if (!cancelled) {
+          setSearchResults(results)
+          setSearchIndex(-1)
+        }
+      } catch {
+        if (!cancelled) {
+          setSearchResults([])
+          setSearchIndex(-1)
+        }
+      } finally {
+        if (!cancelled) setSearchLoading(false)
+      }
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timeout)
+    }
+  }, [pdfDoc, searchOpen, searchQuery])
+
   const totalPages = Math.max(1, Number(numPages) || Number(book.pages) || 1)
+  const outline = usePdfOutline(pdfDoc, {
+    enabled: sidebarOpen,
+    totalPages,
+    pageLabelPrefix: READER_PAGE_LABEL_PREFIX,
+  })
   const defaultPageSize = pageSizes[1] || FALLBACK_PAGE_SIZE
 
   const pageLayouts = useMemo(() => {
@@ -331,6 +473,8 @@ function ReaderContent({ book }) {
         containerWidth,
         zoom,
         fitWidth,
+        fitPage,
+        containerHeight,
       )
       layouts.push({
         pageNumber,
@@ -343,8 +487,10 @@ function ReaderContent({ book }) {
     return layouts
   }, [
     containerWidth,
+    containerHeight,
     defaultPageSize,
     fitWidth,
+    fitPage,
     pageSizes,
     totalPages,
     zoom,
@@ -439,18 +585,45 @@ function ReaderContent({ book }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [changeZoom])
 
+  useEffect(() => {
+    if (!viewMenuOpen) return undefined
+    function handlePointerDown(event) {
+      if (!viewMenuRef.current?.contains(event.target)) {
+        setViewMenuOpen(false)
+      }
+    }
+    function handleViewMenuKeyDown(event) {
+      if (event.key !== 'Escape') return
+      setViewMenuOpen(false)
+      document.getElementById('reader-view-menu-trigger')?.focus()
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleViewMenuKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleViewMenuKeyDown)
+    }
+  }, [viewMenuOpen])
+
   const displayTitle = formatBookTitle(book.title) || 'كتاب بلا عنوان'
   const zoomPercent = Math.round(zoom * 100)
   const zoomPresets = ZOOM_PRESETS.includes(zoomPercent)
     ? ZOOM_PRESETS
     : [...ZOOM_PRESETS, zoomPercent].sort((left, right) => left - right)
-  const zoomSelectValue = fitWidth ? 'fit-width' : String(zoomPercent)
+  const zoomSelectValue = fitWidth
+    ? 'fit-width'
+    : fitPage
+      ? 'fit-page'
+      : String(zoomPercent)
+  const searchStatus = searchLoading
+    ? '…'
+    : `${searchIndex >= 0 ? searchIndex + 1 : 0} من ${searchResults.length}`
   const clampedPage = clampPage(currentPage, totalPages)
   const activeStart = Math.max(1, clampedPage - PAGE_WINDOW_RADIUS)
   const activeEnd = Math.min(totalPages, clampedPage + PAGE_WINDOW_RADIUS)
 
   const scrollToPage = useCallback(
-    (pageNumber) => {
+    (pageNumber, { smooth = false } = {}) => {
       const container = containerRef.current
       const layout = pageLayouts[pageNumber - 1]
       if (!container || !layout) return
@@ -458,6 +631,27 @@ function ReaderContent({ book }) {
         pageNumber === 1
           ? 0
           : Math.max(0, layout.top - PAGE_COLUMN_PADDING_Y)
+      const behavior = smooth ? getPreferredScrollBehavior() : 'auto'
+
+      if (behavior === 'smooth') {
+        const maxScrollTop = Math.max(
+          0,
+          container.scrollHeight - container.clientHeight,
+        )
+        const boundedTarget = Math.min(targetScrollTop, maxScrollTop)
+        if (Math.abs(boundedTarget - container.scrollTop) <= 1) {
+          programmaticScrollRef.current = null
+          return
+        }
+        programmaticScrollRef.current = {
+          pageNumber,
+          scrollTop: boundedTarget,
+          smooth: true,
+        }
+        container.scrollTo({ top: boundedTarget, behavior: 'smooth' })
+        return
+      }
+
       const previousScrollTop = container.scrollTop
       container.scrollTop = targetScrollTop
       const actualScrollTop = container.scrollTop
@@ -465,6 +659,7 @@ function ReaderContent({ book }) {
         programmaticScrollRef.current = {
           pageNumber,
           scrollTop: actualScrollTop,
+          smooth: false,
         }
       } else {
         programmaticScrollRef.current = null
@@ -473,22 +668,40 @@ function ReaderContent({ book }) {
     [pageLayouts],
   )
 
+  const handleSidebarPageSelect = useCallback(
+    (pageNumber) => {
+      const nextPage = clampPage(pageNumber, totalPages)
+      setPageDraft(null)
+      setCurrentPage(nextPage)
+      scrollToPage(nextPage, { smooth: true })
+    },
+    [scrollToPage, totalPages],
+  )
+
   useEffect(() => {
     const container = containerRef.current
     if (!container || totalPages <= 1) return undefined
     let frameId = 0
 
+    function cancelProgrammaticScroll() {
+      if (!programmaticScrollRef.current) return
+      programmaticScrollRef.current = null
+      container.scrollTo({ top: container.scrollTop, behavior: 'auto' })
+    }
+
     function updatePageFromScroll() {
       frameId = 0
       const pending = programmaticScrollRef.current
       if (pending) {
-        programmaticScrollRef.current = null
         if (Math.abs(container.scrollTop - pending.scrollTop) <= 1) {
+          programmaticScrollRef.current = null
           setCurrentPage((previous) =>
             previous === pending.pageNumber ? previous : pending.pageNumber,
           )
           return
         }
+        if (pending.smooth) return
+        programmaticScrollRef.current = null
       }
       const maxScrollTop = container.scrollHeight - container.clientHeight
       let nextPage = totalPages
@@ -510,8 +723,20 @@ function ReaderContent({ book }) {
     }
 
     container.addEventListener('scroll', handleScroll, { passive: true })
+    container.addEventListener('wheel', cancelProgrammaticScroll, {
+      passive: true,
+    })
+    container.addEventListener('touchstart', cancelProgrammaticScroll, {
+      passive: true,
+    })
+    container.addEventListener('pointerdown', cancelProgrammaticScroll, {
+      passive: true,
+    })
     return () => {
       container.removeEventListener('scroll', handleScroll)
+      container.removeEventListener('wheel', cancelProgrammaticScroll)
+      container.removeEventListener('touchstart', cancelProgrammaticScroll)
+      container.removeEventListener('pointerdown', cancelProgrammaticScroll)
       if (frameId) window.cancelAnimationFrame(frameId)
     }
   }, [pageLayouts, totalPages])
@@ -558,8 +783,8 @@ function ReaderContent({ book }) {
 
   function handleZoomSelectChange(event) {
     const value = event.target.value
-    if (value === 'fit-width') {
-      setZoomMode('fit-width')
+    if (value === 'fit-width' || value === 'fit-page') {
+      setZoomMode(value)
       setZoom(1)
       return
     }
@@ -569,130 +794,369 @@ function ReaderContent({ book }) {
     setZoom(clampZoom(next))
   }
 
+  function handleViewPreset(mode) {
+    setZoomMode(mode)
+    setZoom(1)
+    setViewMenuOpen(false)
+  }
+
+  async function toggleFullscreen() {
+    setViewMenuOpen(false)
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen?.()
+        return
+      }
+      await document.documentElement.requestFullscreen?.()
+    } catch {
+      setIsFullscreen(Boolean(document.fullscreenElement))
+    }
+  }
+
+  function handleSearchQueryChange(event) {
+    const value = event.target.value
+    setSearchQuery(value)
+    setSearchIndex(-1)
+    setSearchResults([])
+    setSearchLoading(Boolean(value.trim()) && Boolean(pdfDoc))
+  }
+
+  function handleSearchKeyDown(event) {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      stepSearch(event.shiftKey ? -1 : 1)
+    } else if (event.key === 'Escape') {
+      event.preventDefault()
+      closeSearch()
+    }
+  }
+
+  function stepSearch(direction) {
+    if (searchLoading || searchResults.length === 0) return
+    const nextIndex =
+      searchIndex < 0
+        ? direction > 0
+          ? 0
+          : searchResults.length - 1
+        : (searchIndex + direction + searchResults.length) %
+          searchResults.length
+    const result = searchResults[nextIndex]
+    setSearchIndex(nextIndex)
+    if (result.pageNumber !== clampedPage) goToPage(result.pageNumber)
+  }
+
+  function closeSearch() {
+    setSearchOpen(false)
+    setSearchLoading(false)
+    window.requestAnimationFrame(() => searchToggleRef.current?.focus())
+  }
+
+  function toggleSearch() {
+    if (searchOpen) {
+      closeSearch()
+      return
+    }
+    setSearchOpen(true)
+    if (searchQuery.trim() && pdfDoc) setSearchLoading(true)
+    window.requestAnimationFrame(() => searchInputRef.current?.focus())
+  }
+
   return (
     <div
       dir="rtl"
-      className="flex h-screen flex-col overflow-hidden bg-[#2A2A2E] font-body text-[#F1F1F1] antialiased"
+      className={`relative grid h-screen grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-[#1E1E20] font-body text-[#F1F1F1] antialiased ${
+        sidebarOpen
+          ? 'grid-cols-[210px_minmax(0,1fr)]'
+          : 'grid-cols-[minmax(0,1fr)]'
+      }`}
     >
       <header
         role="toolbar"
         aria-label="شريط أدوات القارئ"
-        className="h-12 shrink-0 bg-[#38383D] text-[#F1F1F1]"
+        className="col-span-full h-11 shrink-0 border-b border-white/10 bg-[#2B2B2E] text-[#F1F1F1]"
       >
-        <div className="grid h-full grid-cols-[1fr_auto_1fr] items-center gap-2 px-3">
-          <div className="flex min-w-0 items-center gap-2">
-            <BackToLibraryLink />
-            <h1
-              dir="auto"
-              title={displayTitle}
-              className="min-w-0 truncate font-headline text-title-md"
-            >
-              {displayTitle}
-            </h1>
-          </div>
-
-          <div
-            dir="ltr"
-            role="group"
-            aria-label="التحكم في التكبير"
-            className="flex items-center justify-center gap-1"
-          >
-            <button
-              type="button"
-              aria-label="تصغير حجم الصفحة"
-              title="تصغير (-)"
-              onClick={() => changeZoom(-ZOOM_STEP)}
-              disabled={zoom <= MIN_ZOOM}
-              className={`${TOOLBAR_BUTTON_CLASS} w-12`}
-            >
-              <span
-                aria-hidden="true"
-                className="font-mono text-title-lg font-bold leading-none"
-              >
-                -
-              </span>
-            </button>
-
-            <select
-              aria-label="مستوى التكبير"
-              title="مستوى التكبير"
-              value={zoomSelectValue}
-              onChange={handleZoomSelectChange}
-              className="h-12 min-h-[48px] min-w-[132px] cursor-pointer rounded-md border border-white/20 bg-white/10 px-2 font-label text-label-md font-semibold text-[#F1F1F1] outline-none focus-visible:border-[#F1F1F1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1]"
-            >
-              {zoomPresets.map((preset) => (
-                <option key={preset} value={String(preset)}>
-                  {preset}%
-                </option>
-              ))}
-              <option value="fit-width">ملاءمة العرض / Fit Width</option>
-            </select>
+        <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-3 px-3">
+          <div className="flex min-w-0 items-center gap-4">
+            <BackToLibraryLink compact />
 
             <button
               type="button"
-              aria-label="تكبير حجم الصفحة"
-              title="تكبير (+)"
-              onClick={() => changeZoom(ZOOM_STEP)}
-              disabled={zoom >= MAX_ZOOM}
-              className={`${TOOLBAR_BUTTON_CLASS} w-12`}
+              aria-label="إظهار أو إخفاء المصغرات"
+              aria-pressed={sidebarOpen}
+              aria-controls="reader-sidebar"
+              title="المصغرات"
+              onClick={() => setSidebarOpen((previous) => !previous)}
+              className={HEADER_ICON_BUTTON_CLASS}
             >
-              <span
-                aria-hidden="true"
-                className="font-mono text-title-lg font-bold leading-none"
-              >
-                +
-              </span>
+              <AppIcon name="dock_to_right" size={17} />
             </button>
-          </div>
 
-          <div
-            role="group"
-            aria-label="التنقل بين الصفحات"
-            className="flex min-w-0 items-center justify-end gap-1"
-          >
-            <PageButton
-              label="الصفحة السابقة"
-              icon="arrow_forward"
-              onClick={() => changePage(-1)}
-              disabled={clampedPage <= 1}
-            />
-
-            <div className="flex h-12 items-center gap-1">
-              <input
-                type="text"
-                dir="ltr"
-                inputMode="numeric"
-                pattern="[0-9]*"
-                autoComplete="off"
-                aria-label={`الانتقال إلى صفحة، الصفحة الحالية ${clampedPage} من ${totalPages}`}
-                title="أدخل رقم الصفحة ثم اضغط Enter"
-                value={pageDraft ?? String(clampedPage)}
-                onChange={handlePageInputChange}
-                onBlur={commitPageDraft}
-                onKeyDown={handlePageInputKeyDown}
-                onFocus={(event) => event.currentTarget.select()}
-                className="h-12 w-14 min-w-[48px] rounded-md border border-white/20 bg-white/10 px-1 text-center font-mono text-label-md font-semibold tabular-nums text-[#F1F1F1] outline-none focus-visible:border-[#F1F1F1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1]"
+            <div
+              role="group"
+              aria-label="التنقل بين الصفحات"
+              className="flex items-center gap-2"
+            >
+              <PageButton
+                label="الصفحة السابقة"
+                icon="arrow_forward"
+                onClick={() => changePage(-1)}
+                disabled={clampedPage <= 1}
               />
-              <span className="whitespace-nowrap font-label text-label-md text-[#F1F1F1] tabular-nums">
-                من {totalPages}
-              </span>
+
+              <div
+                dir="rtl"
+                className="flex h-8 min-h-8 shrink-0 items-center gap-1 rounded-md border border-white/15 bg-white/10 px-2 font-mono text-label-md font-semibold leading-none text-[#F1F1F1] tabular-nums focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#F1F1F1]"
+              >
+                <input
+                  type="text"
+                  dir="ltr"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete="off"
+                  aria-label={`الانتقال إلى صفحة، الصفحة الحالية ${clampedPage} من ${totalPages}`}
+                  title="أدخل رقم الصفحة ثم اضغط Enter"
+                  value={pageDraft ?? String(clampedPage)}
+                  onChange={handlePageInputChange}
+                  onBlur={commitPageDraft}
+                  onKeyDown={handlePageInputKeyDown}
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="h-12 w-12 min-w-0 border-0 bg-transparent p-0 text-center font-mono text-label-md font-semibold text-[#F1F1F1] outline-none"
+                />
+                <span className="whitespace-nowrap font-label text-label-md">
+                  من {totalPages}
+                </span>
+              </div>
+
+              <PageButton
+                label="الصفحة التالية"
+                icon="arrow_back"
+                onClick={() => changePage(1)}
+                disabled={clampedPage >= totalPages}
+              />
+            </div>
+          </div>
+
+          <h1
+            dir="auto"
+            title={displayTitle}
+            className="min-w-0 max-w-[min(20rem,26vw)] truncate text-center font-headline text-title-md font-bold text-white"
+          >
+            {displayTitle}
+          </h1>
+
+          <div
+            ref={viewMenuRef}
+            role="group"
+            aria-label="أدوات العرض"
+            className="relative flex min-w-0 items-center justify-end gap-4"
+          >
+            <div
+              dir="ltr"
+              className="group relative flex h-12 w-24 shrink-0 items-center"
+            >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-1/2 h-8 -translate-y-1/2 rounded-md border border-white/15 bg-white/10 transition-colors group-hover:bg-white/15"
+              />
+              <select
+                aria-label="مستوى التكبير"
+                title="مستوى التكبير"
+                value={zoomSelectValue}
+                onChange={handleZoomSelectChange}
+                className="relative z-10 h-12 min-h-12 w-full cursor-pointer appearance-none rounded-md bg-transparent ps-2.5 pe-6 text-center font-label text-xs font-semibold leading-none text-[#F1F1F1] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#F1F1F1]"
+              >
+                {zoomPresets.map((preset) => (
+                  <option key={preset} value={String(preset)}>
+                    {preset}%
+                  </option>
+                ))}
+                <option value="fit-page">ملاءمة الصفحة</option>
+                <option value="fit-width">ملاءمة العرض</option>
+              </select>
+              <AppIcon
+                name="expand_more"
+                size={14}
+                className="pointer-events-none absolute end-2 z-10 text-[#D4D4DC]"
+              />
             </div>
 
-            <PageButton
-              label="الصفحة التالية"
-              icon="arrow_back"
-              onClick={() => changePage(1)}
-              disabled={clampedPage >= totalPages}
-            />
+            <button
+              ref={searchToggleRef}
+              type="button"
+              aria-label="إظهار أو إخفاء البحث في الكتاب"
+              aria-pressed={searchOpen}
+              aria-expanded={searchOpen}
+              aria-controls="reader-search-bar"
+              title="البحث في الكتاب"
+              onClick={toggleSearch}
+              className={HEADER_ICON_BUTTON_CLASS}
+            >
+              <AppIcon name="search" size={17} />
+            </button>
+
+            <button
+              id="reader-view-menu-trigger"
+              type="button"
+              aria-label="قائمة العرض"
+              aria-haspopup="menu"
+              aria-expanded={viewMenuOpen}
+              aria-controls={viewMenuOpen ? 'reader-view-menu' : undefined}
+              title="خيارات العرض"
+              onClick={() => setViewMenuOpen((previous) => !previous)}
+              className={HEADER_ICON_BUTTON_CLASS}
+            >
+              <AppIcon name="menu" size={18} />
+            </button>
+
+            {viewMenuOpen ? (
+              <div
+                id="reader-view-menu"
+                role="menu"
+                aria-label="خيارات العرض"
+                className="absolute end-0 top-[calc(100%+2px)] z-50 w-56 rounded-md border border-white/15 bg-[#232326] p-1 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
+              >
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={zoomMode === 'fit-width'}
+                  onClick={() => handleViewPreset('fit-width')}
+                  className={VIEW_MENU_ITEM_CLASS}
+                >
+                  <AppIcon name="fit_screen" size={16} />
+                  <span className="flex-1">ملاءمة العرض</span>
+                  {zoomMode === 'fit-width' ? (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full bg-[#80D5FC]"
+                    />
+                  ) : null}
+                </button>
+                <button
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={zoomMode === 'fit-page'}
+                  onClick={() => handleViewPreset('fit-page')}
+                  className={VIEW_MENU_ITEM_CLASS}
+                >
+                  <AppIcon name="fit_page" size={16} />
+                  <span className="flex-1">ملاءمة الصفحة</span>
+                  {zoomMode === 'fit-page' ? (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 shrink-0 rounded-full bg-[#80D5FC]"
+                    />
+                  ) : null}
+                </button>
+                <div role="separator" className="my-1 h-px bg-white/10" />
+                <button
+                  type="button"
+                  role="menuitemcheckbox"
+                  aria-checked={isFullscreen}
+                  onClick={toggleFullscreen}
+                  className={VIEW_MENU_ITEM_CLASS}
+                >
+                  <AppIcon
+                    name={isFullscreen ? 'fullscreen_exit' : 'fullscreen'}
+                    size={16}
+                  />
+                  <span className="flex-1">
+                    {isFullscreen ? 'الخروج من ملء الشاشة' : 'ملء الشاشة'}
+                  </span>
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       </header>
+
+      {searchOpen ? (
+        <div
+          id="reader-search-bar"
+          role="search"
+          aria-label="البحث داخل الكتاب"
+          className="reader-search-card absolute left-4 top-11 z-40 mt-2 w-[380px] max-w-[calc(100%-2rem)] rounded-lg border border-white/15 bg-[#242427] p-2 shadow-xl"
+        >
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex h-8 min-w-0 flex-1 items-center rounded-md border border-white/15 bg-[#2B2B2E] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#F1F1F1]">
+              <AppIcon
+                name="search"
+                size={16}
+                className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-[#D4D4DC]"
+              />
+              <label htmlFor="reader-search-input" className="sr-only">
+                ابحث داخل الكتاب
+              </label>
+              <input
+                ref={searchInputRef}
+                id="reader-search-input"
+                type="search"
+                dir="auto"
+                value={searchQuery}
+                onChange={handleSearchQueryChange}
+                onKeyDown={handleSearchKeyDown}
+                placeholder="ابحث داخل الكتاب..."
+                className="h-12 w-full min-w-0 rounded-md border-0 bg-transparent ps-8 pe-2 font-body text-body-md text-[#F1F1F1] outline-none placeholder:text-[#D4D4DC]"
+              />
+            </div>
+            <span
+              id="reader-search-count"
+              role="status"
+              className="shrink-0 whitespace-nowrap px-1 font-mono text-xs text-[#D4D4DC] tabular-nums"
+            >
+              {searchStatus}
+            </span>
+            <button
+              type="button"
+              aria-label="النتيجة السابقة"
+              title="النتيجة السابقة"
+              onClick={() => stepSearch(-1)}
+              disabled={searchLoading || searchResults.length === 0}
+              className={SEARCH_CONTROL_CLASS}
+            >
+              <AppIcon name="arrow_upward" size={17} />
+            </button>
+            <button
+              type="button"
+              aria-label="النتيجة التالية"
+              title="النتيجة التالية"
+              onClick={() => stepSearch(1)}
+              disabled={searchLoading || searchResults.length === 0}
+              className={SEARCH_CONTROL_CLASS}
+            >
+              <AppIcon name="arrow_downward" size={17} />
+            </button>
+            <button
+              type="button"
+              aria-label="إغلاق البحث"
+              title="إغلاق البحث"
+              onClick={closeSearch}
+              className={SEARCH_CONTROL_CLASS}
+            >
+              <AppIcon name="close" size={17} />
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {sidebarOpen ? (
+        <ReaderSidebar
+          dir="rtl"
+          pdfDoc={pdfDoc}
+          pdfLoading={pdfLoading}
+          totalPages={totalPages}
+          currentPage={clampedPage}
+          pageLabelPrefix={READER_PAGE_LABEL_PREFIX}
+          tocItems={outline.items}
+          tocLoading={outline.loading || (sidebarOpen && pdfLoading)}
+          onSelectPage={handleSidebarPageSelect}
+        />
+      ) : null}
 
       <main
         ref={containerRef}
         aria-label="صفحة الكتاب"
         aria-busy={pdfLoading}
-        className="relative flex-1 min-h-0 overflow-auto bg-[#2A2A2E] px-6"
+        className="relative min-h-0 min-w-0 overflow-auto bg-[#1E1E20] px-6"
       >
         <div className="flex w-max min-w-full flex-col items-center gap-6 py-6">
           {pageLayouts.map((layout) => {
@@ -717,8 +1181,10 @@ function ReaderContent({ book }) {
                     totalPages={totalPages}
                     displayTitle={displayTitle}
                     containerWidth={containerWidth}
+                    containerHeight={containerHeight}
                     zoom={zoom}
                     fitWidth={fitWidth}
+                    fitPage={fitPage}
                     onPageSize={handlePageSize}
                     isCurrent={pageNumber === clampedPage}
                   />

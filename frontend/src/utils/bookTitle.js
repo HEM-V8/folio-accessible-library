@@ -15,5 +15,6 @@ export function formatBookTitle(rawTitle) {
   return value
     .replace(LEGACY_UPLOAD_PREFIX_RE, "")
     .replace(EBOOK_EXTENSION_RE, "")
+    .replace(/[-_]+/g, " ")
     .trim()
 }
