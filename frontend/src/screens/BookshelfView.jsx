@@ -144,6 +144,8 @@ export default function BookshelfView() {
     openDetailsDrawer,
     searchQuery,
     setSearchQuery,
+    formatFilter,
+    setFormatFilter,
     announce,
     announcement,
   } = useLibrary()
@@ -217,7 +219,23 @@ export default function BookshelfView() {
     }
   }
 
-  const hasNoMatches = Boolean(searchQuery.trim()) && filteredBooks.length === 0
+  const activeSearch = searchQuery.trim()
+  const hasActiveFormatFilter = formatFilter !== 'all'
+  const hasNoMatches =
+    (Boolean(activeSearch) || hasActiveFormatFilter) &&
+    filteredBooks.length === 0
+
+  function handleResetFilters() {
+    setSearchQuery('')
+    if (hasActiveFormatFilter) setFormatFilter('all')
+    announce(
+      activeSearch && hasActiveFormatFilter
+        ? 'تم مسح البحث وإلغاء تصفية الصيغة وعرض جميع الكتب على الأرفف.'
+        : hasActiveFormatFilter
+          ? 'تم إلغاء تصفية الصيغة وعرض جميع الكتب على الأرفف.'
+          : 'تم مسح البحث وعرض جميع الكتب على الأرفف.',
+    )
+  }
 
   return (
     <div className="min-h-screen bg-surface text-on-surface font-body antialiased">
@@ -249,17 +267,16 @@ export default function BookshelfView() {
         {hasNoMatches ? (
           <div className="bg-surface-card border border-surface-container-high rounded-md p-gutter-lg flex flex-wrap items-center justify-between gap-gutter-md">
             <p className="font-body text-body-md arch-ink">
-              لا توجد كتب مطابقة لـ «{searchQuery.trim()}» على الأرفف.
+              {activeSearch
+                ? `لا توجد كتب مطابقة لـ «${activeSearch}» على الأرفف.`
+                : `لا توجد كتب بصيغة ${formatFilter} على الأرفف.`}
             </p>
             <button
               type="button"
-              onClick={() => {
-                setSearchQuery('')
-                announce('تم مسح البحث وعرض جميع الكتب على الأرفف.')
-              }}
+              onClick={handleResetFilters}
               className="arch-outline-btn inline-flex items-center justify-center min-h-[48px] px-4 rounded-md font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-              مسح البحث
+              عرض جميع الكتب
             </button>
           </div>
         ) : null}

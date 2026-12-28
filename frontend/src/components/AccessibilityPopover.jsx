@@ -8,12 +8,12 @@ const popoverShadow =
   'shadow-[0_18px_40px_-12px_rgba(30,41,59,0.14),0_2px_8px_-2px_rgba(30,41,59,0.06)]'
 
 const fontButtonClass =
-  'min-h-[48px] rounded-sm border border-surface-container-high bg-surface-card hover:bg-surface-container text-on-surface font-title text-title-md lang-latin transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:opacity-50 disabled:cursor-not-allowed'
+  'min-h-[48px] rounded-sm border border-primary bg-primary text-on-primary enabled:hover:bg-primary-hover font-title text-title-md lang-latin transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary disabled:border-outline disabled:bg-surface-container disabled:text-on-surface-muted disabled:cursor-not-allowed'
 
 const switchRowClass =
   'w-full min-h-[48px] px-3 rounded-sm hover:bg-surface-container/70 flex items-center justify-between gap-gutter-sm font-label text-label-md text-on-surface lang-ar transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary'
 
-function PopoverSwitch({ id, label, checked, onToggle }) {
+function PopoverSwitch({ id, icon, label, subtitle, checked, onToggle }) {
   return (
     <button
       id={id}
@@ -24,11 +24,21 @@ function PopoverSwitch({ id, label, checked, onToggle }) {
       onClick={onToggle}
       className={switchRowClass}
     >
-      <span
-        id={`${id}-label`}
-        className="flex items-center gap-2.5 text-on-surface"
-      >
-        {label}
+      <span className="flex items-center gap-2.5 text-on-surface">
+        <AppIcon name={icon} size={20} className="shrink-0" />
+        <span className="flex flex-col items-start gap-0.5">
+          <span id={`${id}-label`} className="text-on-surface">
+            {label}
+          </span>
+          {subtitle ? (
+            <span
+              aria-hidden="true"
+              className="font-body text-body-md text-on-surface-muted"
+            >
+              {subtitle}
+            </span>
+          ) : null}
+        </span>
       </span>
       <span
         aria-hidden="true"
@@ -91,6 +101,31 @@ export default function AccessibilityPopover({
     }
   }
 
+  function handleToggleHighContrast() {
+    const next = !highContrast
+    toggleHighContrast()
+    onAnnounce?.(
+      next
+        ? 'تم تفعيل سمة التباين الليلي المريح.'
+        : 'تمت استعادة سمة الورق الدافئ.',
+    )
+  }
+
+  function handleToggleDyslexicFont() {
+    const next = !dyslexicFont
+    toggleDyslexicFont()
+    onAnnounce?.(
+      next
+        ? 'تم تفعيل الخط الميسّر لعسر القراءة.'
+        : 'تم إيقاف الخط الميسّر لعسر القراءة.',
+    )
+  }
+
+  function handleOpenSettings() {
+    setOpen(false)
+    onAnnounce?.('تم فتح إدارة المجلدات المراقبة.')
+  }
+
   return (
     <div ref={rootRef} className="relative shrink-0">
       <button
@@ -149,54 +184,28 @@ export default function AccessibilityPopover({
 
           <PopoverSwitch
             id={`${id}-contrast`}
+            icon="contrast"
+            label="التباين الليلي المريح"
+            subtitle={highContrast ? 'مفعّل — مستوى AAA' : 'غير مفعّل — ورق دافئ'}
             checked={highContrast}
-            onToggle={() => {
-              toggleHighContrast()
-              onAnnounce?.(
-                highContrast
-                  ? 'تمت استعادة سمة الورق الدافئ.'
-                  : 'تم تفعيل سمة التباين الليلي المريح.',
-              )
-            }}
-            label={
-              <>
-                <AppIcon name="contrast" size={20} className="text-on-surface" />
-                <span className="flex flex-col items-start gap-0.5 text-on-surface">
-                  <span>تباين ليلي مريح / Comfort High Contrast</span>
-                  <span className="font-body text-label-md text-on-surface-muted">
-                    {highContrast ? 'مفعّل (AAA)' : 'ورق دافئ / Warm Archival'}
-                  </span>
-                </span>
-              </>
-            }
+            onToggle={handleToggleHighContrast}
           />
 
           <PopoverSwitch
             id={`${id}-dyslexia`}
-            checked={dyslexicFont}
-            onToggle={() => {
-              toggleDyslexicFont()
-              onAnnounce?.(
-                dyslexicFont
-                  ? 'تم إيقاف الخط الميسّر لعسر القراءة.'
-                  : 'تم تفعيل الخط الميسّر لعسر القراءة.',
-              )
-            }}
-            label={
-              <>
-                <AppIcon name="font_download" size={20} className="text-on-surface" />
-                <span className="text-on-surface">خط ميسر لعسر القراءة</span>
-              </>
+            icon="font_download"
+            label="خط ميسّر لعسر القراءة"
+            subtitle={
+              dyslexicFont ? 'مفعّل — تباعد موسّع' : 'غير مفعّل — الخط الافتراضي'
             }
+            checked={dyslexicFont}
+            onToggle={handleToggleDyslexicFont}
           />
 
           <div className="pt-gutter-xs border-t border-surface-container-high">
             <Link
               to="/settings"
-              onClick={() => {
-                setOpen(false)
-                onAnnounce?.('تم فتح إدارة المجلدات المراقبة.')
-              }}
+              onClick={handleOpenSettings}
               className="w-full min-h-[48px] px-3 rounded-sm hover:bg-surface-container/70 flex items-center justify-between font-label text-label-md text-on-surface lang-ar transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-1 focus-visible:outline-primary"
             >
               <span className="flex items-center gap-2.5">

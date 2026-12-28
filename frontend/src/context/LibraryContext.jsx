@@ -18,8 +18,36 @@ import {
   normalizeSearchText,
   pipe,
 } from '../utils/hof/collectionPipelines'
+import { formatBookTitle } from '../utils/bookTitle'
 
 const LibraryContext = createContext(null)
+
+const TITLE_COLLATOR = new Intl.Collator(['ar', 'fr', 'en'], {
+  numeric: true,
+  sensitivity: 'base',
+})
+
+function parseBookTimestamp(value) {
+  const timestamp = Date.parse(value)
+  return Number.isNaN(timestamp) ? 0 : timestamp
+}
+
+const BOOK_SORT_COMPARATORS = {
+  recent: (first, second) =>
+    parseBookTimestamp(second.addedAt) - parseBookTimestamp(first.addedAt),
+  title: (first, second) =>
+    TITLE_COLLATOR.compare(
+      formatBookTitle(first.title) || '',
+      formatBookTitle(second.title) || '',
+    ),
+  progress: (first, second) =>
+    (Number(second.progress) || 0) - (Number(first.progress) || 0),
+}
+
+function matchesFormatFilter(book, formatFilter) {
+  const targetFormat = String(formatFilter).trim().toUpperCase()
+  return String(book.format || '').trim().toUpperCase() === targetFormat
+}
 
 const SEARCHABLE_BOOK_FIELDS = [
   (book) => book.title,
@@ -61,6 +89,8 @@ export function LibraryProvider({ children }) {
   const [shelves, setShelves] = useState([])
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
+  const [sortBy, setSortBy] = useState('recent')
+  const [formatFilter, setFormatFilter] = useState('all')
   const [isScanModalOpen, setScanModalOpen] = useState(false)
   const [moveModalBookIds, setMoveModalBookIds] = useState([])
   const [detailsBook, setDetailsBook] = useState(null)
@@ -152,10 +182,17 @@ export function LibraryProvider({ children }) {
 
   const filteredBooks = useMemo(() => {
     const predicate = createSearchPredicate(searchQuery)
-    return pipe((items) =>
-      predicate ? items.filter(predicate) : items,
+    const comparator =
+      BOOK_SORT_COMPARATORS[sortBy] || BOOK_SORT_COMPARATORS.recent
+    return pipe(
+      (items) => (predicate ? items.filter(predicate) : items),
+      (items) =>
+        formatFilter === 'all'
+          ? items
+          : items.filter((book) => matchesFormatFilter(book, formatFilter)),
+      (items) => [...items].sort(comparator),
     )(books)
-  }, [books, searchQuery])
+  }, [books, searchQuery, sortBy, formatFilter])
 
   const selectedKeySet = useMemo(
     () => new Set(selectedBookIds.map((id) => String(id))),
@@ -438,6 +475,10 @@ export function LibraryProvider({ children }) {
       refreshLibrary,
       searchQuery,
       setSearchQuery: updateSearchQuery,
+      sortBy,
+      setSortBy,
+      formatFilter,
+      setFormatFilter,
       filteredBooks,
       booksByShelf,
       isScanModalOpen,
@@ -485,6 +526,10 @@ export function LibraryProvider({ children }) {
       refreshLibrary,
       searchQuery,
       updateSearchQuery,
+      sortBy,
+      setSortBy,
+      formatFilter,
+      setFormatFilter,
       filteredBooks,
       booksByShelf,
       isScanModalOpen,

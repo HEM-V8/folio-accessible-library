@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import BookDetailsDrawer from './components/BookDetailsDrawer'
 import FloatingActionBar from './components/FloatingActionBar'
@@ -35,10 +35,15 @@ function LibraryLayout() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true)
   const { isSelectionMode, announce } = useLibrary()
 
+  useEffect(() => {
+    if (!isSidebarOpen) {
+      document.getElementById('tz-sidebar-toggle')?.focus()
+    }
+  }, [isSidebarOpen])
+
   function handleCollapseSidebar() {
     setIsSidebarOpen(false)
     announce('تم إخفاء القائمة الجانبية.')
-    document.getElementById('tz-sidebar-toggle')?.focus()
   }
 
   function handleToggleSidebar() {
