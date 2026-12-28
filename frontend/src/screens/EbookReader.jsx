@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import { Link, useParams } from 'react-router-dom'
 import AppIcon from '../components/AppIcon'
 import ReaderSidebar from '../components/ReaderSidebar'
@@ -313,6 +320,7 @@ function ReaderContent({ book }) {
   const lastSavedPageRef = useRef(initialPage)
   const initialScrollDoneRef = useRef(false)
   const programmaticScrollRef = useRef(null)
+  const zoomAnchorRef = useRef(null)
 
   const fitWidth = zoomMode === 'fit-width'
   const fitPage = zoomMode === 'fit-page'
@@ -496,6 +504,51 @@ function ReaderContent({ book }) {
     zoom,
   ])
 
+  useLayoutEffect(() => {
+    const anchor = zoomAnchorRef.current
+    zoomAnchorRef.current = null
+    if (!anchor || !pageLayouts[anchor.pageNumber - 1]) return
+    const container = containerRef.current
+    if (!container) return
+    const pageEl = container.querySelector(`[data-page="${anchor.pageNumber}"]`)
+    if (!pageEl || pageEl.offsetHeight <= 0) return
+    const viewportMid = container.clientHeight / 2
+    const targetScrollTop =
+      pageEl.offsetTop +
+      anchor.verticalRatio * pageEl.offsetHeight -
+      viewportMid
+    const maxScrollTop = Math.max(
+      0,
+      container.scrollHeight - container.clientHeight,
+    )
+    container.scrollTop = Math.min(
+      maxScrollTop,
+      Math.max(0, targetScrollTop),
+    )
+    const actualScrollTop = container.scrollTop
+
+    if (anchor.horizontalRatio !== null && pageEl.offsetWidth > 0) {
+      const targetScrollLeft =
+        pageEl.offsetLeft +
+        anchor.horizontalRatio * pageEl.offsetWidth -
+        container.clientWidth / 2
+      const maxScrollLeft = Math.max(
+        0,
+        container.scrollWidth - container.clientWidth,
+      )
+      container.scrollLeft = Math.min(
+        maxScrollLeft,
+        Math.max(0, targetScrollLeft),
+      )
+    }
+
+    programmaticScrollRef.current = {
+      pageNumber: anchor.pageNumber,
+      scrollTop: actualScrollTop,
+      smooth: false,
+    }
+  }, [pageLayouts])
+
   const saveProgress = useCallback(
     (page, total) => {
       const safeTotal = Math.max(1, Number(total) || 1)
@@ -551,12 +604,45 @@ function ReaderContent({ book }) {
     }
   }, [saveProgress])
 
+  const captureZoomAnchor = useCallback(() => {
+    const container = containerRef.current
+    if (!container) return null
+    const pageNumber = clampPage(currentPage, totalPages)
+    const pageEl = container.querySelector(`[data-page="${pageNumber}"]`)
+    if (!pageEl || pageEl.offsetHeight <= 0) return null
+    const viewportMid = container.clientHeight / 2
+    const verticalRatio =
+      (container.scrollTop + viewportMid - pageEl.offsetTop) /
+      pageEl.offsetHeight
+    const horizontalRatio =
+      container.scrollWidth > container.clientWidth + 1 &&
+      pageEl.offsetWidth > 0
+        ? (container.scrollLeft +
+            container.clientWidth / 2 -
+            pageEl.offsetLeft) /
+          pageEl.offsetWidth
+        : null
+    return { pageNumber, verticalRatio, horizontalRatio }
+  }, [currentPage, totalPages])
+
+  const applyZoom = useCallback(
+    (mode, nextZoom) => {
+      if (mode === zoomMode && nextZoom === zoom) {
+        zoomAnchorRef.current = null
+        return
+      }
+      zoomAnchorRef.current = captureZoomAnchor()
+      setZoomMode(mode)
+      setZoom(nextZoom)
+    },
+    [captureZoomAnchor, zoom, zoomMode],
+  )
+
   const changeZoom = useCallback(
     (delta) => {
-      setZoomMode('custom')
-      setZoom((previous) => clampZoom(previous + delta))
+      applyZoom('custom', clampZoom(zoom + delta))
     },
-    [setZoomMode],
+    [applyZoom, zoom],
   )
 
   useEffect(() => {
@@ -784,19 +870,16 @@ function ReaderContent({ book }) {
   function handleZoomSelectChange(event) {
     const value = event.target.value
     if (value === 'fit-width' || value === 'fit-page') {
-      setZoomMode(value)
-      setZoom(1)
+      applyZoom(value, 1)
       return
     }
     const next = Number(value) / 100
     if (!Number.isFinite(next)) return
-    setZoomMode('custom')
-    setZoom(clampZoom(next))
+    applyZoom('custom', clampZoom(next))
   }
 
   function handleViewPreset(mode) {
-    setZoomMode(mode)
-    setZoom(1)
+    applyZoom(mode, 1)
     setViewMenuOpen(false)
   }
 
