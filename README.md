@@ -190,7 +190,7 @@ Some documentation also describes the local-only Electron wrapper; the Web SPA i
 
 ---
 
-## Local-Only Desktop Packaging
+## Local-Only Desktop Packaging(The time has not yet come to export it.)
 
 The Electron wrapper and installers are maintained outside this repository's tracked scope. If you build them locally, `npm start`, `npm run dist`, and `install-desktop-entry.sh` at the repository root still work on your machine; their outputs (`release/`, `build/`, `.AppImage`, `.deb`, `.exe`, `.dmg`) are ignored by Git and are never uploaded by CI.
 
