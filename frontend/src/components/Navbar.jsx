@@ -5,10 +5,10 @@ import FilterSortPopover from './FilterSortPopover'
 import { useLibrary } from '../context/LibraryContext'
 
 const pillButton =
-  'inline-flex items-center justify-center gap-2 min-h-[48px] min-w-[48px] px-4 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
+  'inline-flex items-center justify-center gap-2 min-h-12 min-w-12 px-4 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
 
 const iconButton =
-  'inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
+  'inline-flex items-center justify-center w-12 h-12 min-w-12 min-h-12 rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary'
 
 const VOICE_LOCALE_BY_LANG = {
   ar: 'ar-SA',
@@ -193,7 +193,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
                 aria-expanded={false}
                 aria-label="إظهار القائمة الجانبية"
                 onClick={onToggleSidebar}
-                className="tz-outline-btn inline-flex items-center justify-center min-w-[48px] min-h-[48px] w-12 h-12 rounded-xl shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                className="tz-outline-btn inline-flex items-center justify-center min-w-12 min-h-12 w-12 h-12 rounded-xl shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
               >
                 <AppIcon name="dock_to_right" size={20} />
               </button>
@@ -202,7 +202,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
             <form
               role="search"
               onSubmit={(event) => event.preventDefault()}
-              className="relative flex-1 max-w-xl flex items-center bg-surface-card border border-surface-container-high hover:border-primary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 rounded-full ps-4 pe-1 min-h-[52px] gap-2.5 shadow-sm transition-all"
+              className="relative flex-1 max-w-xl flex items-center bg-surface-card border border-surface-container-high hover:border-primary/40 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 rounded-full ps-4 pe-1 min-h-13 gap-2.5 shadow-sm transition-all"
             >
               <AppIcon name="search" size={20} className="tz-muted shrink-0" />
               <label htmlFor="library-search-input" className="sr-only">
@@ -247,9 +247,9 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
               {voiceStatus ? (
                 <div
                   id="tz-voice-status"
-                  className={`absolute start-0 top-[calc(100%+8px)] z-30 w-80 max-w-[calc(100vw-4rem)] min-h-[48px] rounded-xl border p-2 ps-3 pe-2 flex items-center gap-2.5 shadow-lg ${
+                  className={`absolute inset-s-0 top-[calc(100%+8px)] z-30 w-80 max-w-[calc(100vw-4rem)] min-h-12 rounded-xl border p-2 ps-3 pe-2 flex items-center gap-2.5 shadow-lg ${
                     voiceStatus.tone === 'error'
-                      ? 'border-[var(--tz-danger-border)] bg-[var(--tz-danger-soft)] tz-danger-text'
+                      ? 'border-(--tz-danger-border) bg-(--tz-danger-soft) tz-danger-text'
                       : 'border-primary/30 bg-primary-container text-primary'
                   }`}
                 >
@@ -267,7 +267,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
                     type="button"
                     aria-label="إغلاق إشعار البحث الصوتي"
                     onClick={() => setVoiceStatus(null)}
-                    className="inline-flex items-center justify-center min-w-[48px] min-h-[48px] shrink-0 rounded-xl transition-colors hover:bg-black/5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                    className="inline-flex items-center justify-center min-w-12 min-h-12 shrink-0 rounded-xl transition-colors hover:bg-black/5 focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
                   >
                     <AppIcon name="close" size={18} />
                   </button>
@@ -293,7 +293,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
 
             <AccessibilityPopover
               onAnnounce={announce}
-              triggerClassName="tz-outline-btn inline-flex items-center justify-center w-12 h-12 min-w-[48px] min-h-[48px] rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              triggerClassName="tz-outline-btn inline-flex items-center justify-center w-12 h-12 min-w-12 min-h-12 rounded-full shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
             />
           </div>
         </div>
@@ -326,7 +326,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
             <span
               id="tz-selected-count"
               aria-live="polite"
-              className="inline-flex items-center min-h-[48px] px-4 rounded-full font-label text-label-md tz-teal-text bg-surface-card border border-surface-container-high whitespace-nowrap"
+              className="inline-flex items-center min-h-12 px-4 rounded-full font-label text-label-md tz-teal-text bg-surface-card border border-surface-container-high whitespace-nowrap"
             >
               تم تحديد {selectedCount}
             </span>
@@ -358,7 +358,7 @@ export default function Navbar({ isSidebarOpen = true, onToggleSidebar }) {
               type="button"
               aria-label="إنهاء وضع تحديد الكتب وإلغاء التحديد"
               onClick={handleCancelSelection}
-              className="tz-teal-btn inline-flex items-center justify-center min-h-[48px] px-5 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
+              className="tz-teal-btn inline-flex items-center justify-center min-h-12 px-5 rounded-full font-label text-label-md shrink-0 transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
             >
               إلغاء
             </button>

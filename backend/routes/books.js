@@ -139,6 +139,17 @@ function parseStoredLocation(raw) {
   return normalizeLastLocation(raw);
 }
 
+function parseFavoriteFlag(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return undefined;
+  }
+  const hasCamel = Object.prototype.hasOwnProperty.call(payload, "isFavorite");
+  const hasSnake = Object.prototype.hasOwnProperty.call(payload, "is_favorite");
+  if (!hasCamel && !hasSnake) return undefined;
+  const value = hasCamel ? payload.isFavorite : payload.is_favorite;
+  return typeof value === "boolean" ? value : undefined;
+}
+
 const BOOK_SELECT = `
   SELECT b.*,
     (SELECT group_concat(a.name, ' | ')
@@ -198,6 +209,7 @@ function toBookJson(row, { tags = [] } = {}) {
     isbn: row.isbn || "",
     description: row.description || "",
     shelfId: row.shelf_id ?? null,
+    isFavorite: Boolean(row.is_favorite),
     pages: pageCount,
     currentPage,
     progress,
@@ -428,6 +440,64 @@ router.post("/batch-delete", (req, res) => {
     removedCount: removedIds.length,
     missingIds,
     filesDeleted: false,
+  });
+});
+
+router.post("/batch-favorite", (req, res) => {
+  const rawIds = req.body?.ids;
+  if (!Array.isArray(rawIds) || rawIds.length === 0) {
+    return res.status(400).json({
+      error: "ids must be a non-empty array of positive integer book ids",
+    });
+  }
+
+  const ids = [];
+  const seen = new Set();
+  for (const rawId of rawIds) {
+    const id = Number(rawId);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({
+        error: "ids must be a non-empty array of positive integer book ids",
+      });
+    }
+    if (!seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+
+  const isFavorite = parseFavoriteFlag(req.body);
+  if (isFavorite === undefined) {
+    return res.status(400).json({ error: "isFavorite must be a boolean" });
+  }
+
+  const placeholders = ids.map(() => "?").join(", ");
+  const existing = db
+    .prepare(`SELECT id FROM books WHERE id IN (${placeholders})`)
+    .all(...ids);
+  const existingIds = new Set(existing.map((row) => row.id));
+  const missingIds = ids.filter((id) => !existingIds.has(id));
+  if (missingIds.length > 0) {
+    return res.status(404).json({
+      error: "One or more books were not found",
+      missingIds,
+    });
+  }
+
+  const flag = isFavorite ? 1 : 0;
+  const updateFavorite = db.prepare(
+    "UPDATE books SET is_favorite = ? WHERE id = ?",
+  );
+  const updateAll = db.transaction((bookIds) => {
+    for (const bookId of bookIds) updateFavorite.run(flag, bookId);
+  });
+  updateAll(ids);
+
+  return res.json({
+    success: true,
+    isFavorite,
+    bookIds: ids,
+    updatedCount: ids.length,
   });
 });
 
@@ -668,6 +738,33 @@ router.patch("/:id", (req, res) => {
   return res.json({
     success: true,
     book: toBookJson(row, { tags }),
+  });
+});
+
+router.patch("/:id/favorite", (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ error: "Invalid book id" });
+  }
+  const isFavorite = parseFavoriteFlag(req.body);
+  if (isFavorite === undefined) {
+    return res.status(400).json({ error: "isFavorite must be a boolean" });
+  }
+  const existing = db.prepare("SELECT id FROM books WHERE id = ?").get(id);
+  if (!existing) return res.status(404).json({ error: "Book not found" });
+
+  db.prepare("UPDATE books SET is_favorite = ? WHERE id = ?").run(
+    isFavorite ? 1 : 0,
+    id,
+  );
+  const book = readBookJsonById(id);
+  if (!book) return res.status(404).json({ error: "Book not found" });
+
+  return res.json({
+    success: true,
+    bookId: id,
+    isFavorite: book.isFavorite,
+    book,
   });
 });
 

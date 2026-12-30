@@ -35,7 +35,7 @@ const SEARCH_DEBOUNCE_MS = 250
 const MAX_SEARCH_RESULTS = 500
 
 const TOOLBAR_BUTTON_CLASS =
-  'inline-flex h-12 min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-md font-label text-label-md font-semibold text-[#F1F1F1] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
+  'inline-flex h-12 min-h-12 min-w-12 shrink-0 items-center justify-center rounded-md font-label text-label-md font-semibold text-[#F1F1F1] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent'
 
 const HEADER_CONTROL_CLASS =
   'inline-flex h-8 min-h-8! min-w-8! shrink-0 items-center justify-center gap-1.5 rounded-md font-label text-label-md font-semibold leading-none text-[#F1F1F1] transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#F1F1F1] disabled:cursor-not-allowed disabled:opacity-40'
@@ -45,7 +45,7 @@ const HEADER_ICON_BUTTON_CLASS = `${HEADER_CONTROL_CLASS} relative w-8 min-w-8 p
 const SEARCH_CONTROL_CLASS = `${HEADER_ICON_BUTTON_CLASS} disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent`
 
 const VIEW_MENU_ITEM_CLASS =
-  'flex min-h-12 w-full min-w-0 items-center gap-2 rounded-sm px-2.5 text-start font-label text-label-md font-semibold text-[#F1F1F1] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#F1F1F1]'
+  'flex min-h-12 w-full min-w-0 items-center gap-2 rounded-sm px-2.5 text-start font-label text-label-md font-semibold text-[#F1F1F1] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#F1F1F1]'
 
 function clampPage(page, total) {
   const max = Math.max(1, Number(total) || 1)
@@ -290,7 +290,7 @@ export default function EbookReader() {
 }
 
 function ReaderContent({ book }) {
-  const { updateBookProgress } = useLibrary()
+  const { updateBookProgress, toggleFavorite } = useLibrary()
   const initialPage = getSavedPage(book)
   const [zoom, setZoom] = useState(DEFAULT_PDF_ZOOM)
   const [zoomMode, setZoomMode] = useState('custom')
@@ -692,6 +692,7 @@ function ReaderContent({ book }) {
   }, [viewMenuOpen])
 
   const displayTitle = formatBookTitle(book.title) || 'كتاب بلا عنوان'
+  const isFavorite = Boolean(book.isFavorite)
   const zoomPercent = Math.round(zoom * 100)
   const zoomPresets = ZOOM_PRESETS.includes(zoomPercent)
     ? ZOOM_PRESETS
@@ -1035,7 +1036,7 @@ function ReaderContent({ book }) {
           >
             <div
               dir="ltr"
-              className="group relative flex h-12 w-24 shrink-0 items-center"
+              className="group relative flex h-12 w-auto min-w-[7.75rem] shrink-0 items-center px-3"
             >
               <span
                 aria-hidden="true"
@@ -1046,7 +1047,7 @@ function ReaderContent({ book }) {
                 title="مستوى التكبير"
                 value={zoomSelectValue}
                 onChange={handleZoomSelectChange}
-                className="relative z-10 h-12 min-h-12 w-full cursor-pointer appearance-none rounded-md bg-transparent ps-2.5 pe-6 text-center font-label text-xs font-semibold leading-none text-[#F1F1F1] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-4px] focus-visible:outline-[#F1F1F1]"
+                className="relative z-10 h-12 min-h-12 w-full cursor-pointer appearance-none rounded-md bg-transparent ps-2.5 pe-6 text-center font-label text-xs font-semibold leading-none text-[#F1F1F1] outline-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-[#F1F1F1]"
               >
                 {zoomPresets.map((preset) => (
                   <option key={preset} value={String(preset)}>
@@ -1059,9 +1060,29 @@ function ReaderContent({ book }) {
               <AppIcon
                 name="expand_more"
                 size={14}
-                className="pointer-events-none absolute end-2 z-10 text-[#D4D4DC]"
+                className="pointer-events-none absolute inset-e-2 z-10 text-[#D4D4DC]"
               />
             </div>
+
+            <button
+              type="button"
+              aria-label={
+                isFavorite
+                  ? `إزالة ${displayTitle} من المفضلة`
+                  : `إضافة ${displayTitle} إلى المفضلة`
+              }
+              aria-pressed={isFavorite}
+              title={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+              onClick={() => toggleFavorite(book.id)}
+              className={HEADER_ICON_BUTTON_CLASS}
+            >
+              <AppIcon
+                name="bookmark"
+                size={17}
+                fill={isFavorite ? 'currentColor' : 'none'}
+                className={isFavorite ? 'text-[#FBBF24]' : undefined}
+              />
+            </button>
 
             <button
               ref={searchToggleRef}
@@ -1096,7 +1117,7 @@ function ReaderContent({ book }) {
                 id="reader-view-menu"
                 role="menu"
                 aria-label="خيارات العرض"
-                className="absolute end-0 top-[calc(100%+2px)] z-50 w-56 rounded-md border border-white/15 bg-[#232326] p-1 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
+                className="absolute inset-e-0 top-[calc(100%+2px)] z-50 w-56 rounded-md border border-white/15 bg-[#232326] p-1 shadow-[0_12px_30px_rgba(0,0,0,0.35)]"
               >
                 <button
                   type="button"
@@ -1157,14 +1178,14 @@ function ReaderContent({ book }) {
           id="reader-search-bar"
           role="search"
           aria-label="البحث داخل الكتاب"
-          className="reader-search-card absolute left-4 top-11 z-40 mt-2 w-[380px] max-w-[calc(100%-2rem)] rounded-lg border border-white/15 bg-[#242427] p-2 shadow-xl"
+          className="reader-search-card absolute left-4 top-11 z-40 mt-2 w-95 max-w-[calc(100%-2rem)] rounded-lg border border-white/15 bg-[#242427] p-2 shadow-xl"
         >
           <div className="flex items-center gap-1.5">
             <div className="relative flex h-8 min-w-0 flex-1 items-center rounded-md border border-white/15 bg-[#2B2B2E] focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#F1F1F1]">
               <AppIcon
                 name="search"
                 size={16}
-                className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-[#D4D4DC]"
+                className="pointer-events-none absolute inset-s-2.5 top-1/2 -translate-y-1/2 text-[#D4D4DC]"
               />
               <label htmlFor="reader-search-input" className="sr-only">
                 ابحث داخل الكتاب

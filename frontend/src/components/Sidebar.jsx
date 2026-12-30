@@ -3,16 +3,14 @@ import AppIcon from './AppIcon'
 import { useLibrary } from '../context/LibraryContext'
 
 export default function Sidebar({ isOpen = true, onCollapse }) {
-  const { books, openScanModal, announce } = useLibrary()
+  const { books, openScanModal } = useLibrary()
   const { pathname } = useLocation()
 
   const isAllBooks = pathname === '/'
   const isShelves = pathname === '/shelves'
+  const isFavorites = pathname === '/favorites'
   const isSettings = pathname === '/settings'
-
-  function handleFavorites() {
-    announce('قسم المفضلة غير متاح بعد. سيتم إضافته قريبًا.')
-  }
+  const favoriteCount = books.filter((book) => Boolean(book.isFavorite)).length
 
   return (
     <aside
@@ -27,7 +25,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
           <Link
             to="/"
             aria-label="مكتبة فوليو — العودة إلى لوحة المكتبة"
-            className="flex min-h-[48px] min-w-[48px] items-center gap-2.5 rounded-xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="flex min-h-12 min-w-12 items-center gap-2.5 rounded-xl focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span
               aria-hidden="true"
@@ -47,7 +45,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
             aria-controls="tz-sidebar"
             aria-expanded={isOpen}
             aria-label="طي القائمة الجانبية"
-            className="group inline-flex h-12 w-12 min-w-[48px] min-h-[48px] shrink-0 items-center justify-center rounded-xl tz-muted hover:text-primary transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            className="group inline-flex h-12 w-12 min-w-12 min-h-12 shrink-0 items-center justify-center rounded-xl tz-muted hover:text-primary transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-primary"
           >
             <span
               aria-hidden="true"
@@ -62,7 +60,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
           type="button"
           onClick={openScanModal}
           aria-label="إضافة كتب"
-          className="tz-teal-btn w-full min-h-[48px] px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 shadow-sm transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
+          className="tz-teal-btn w-full min-h-12 px-4 rounded-xl font-label text-label-md inline-flex items-center justify-center gap-2 shadow-sm transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong"
         >
           <AppIcon name="add" size={20} />
           <span>إضافة كتب</span>
@@ -76,7 +74,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
           <Link
             to="/"
             aria-current={isAllBooks ? 'page' : undefined}
-            className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-12 font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
             <AppIcon name="library_books" size={20} className="shrink-0" />
             <span>كل الكتب</span>
@@ -85,21 +83,28 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
           <Link
             to="/shelves"
             aria-current={isShelves ? 'page' : undefined}
-            className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-12 font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
             <AppIcon name="shelves" size={20} className="shrink-0" />
             <span>الأرفف الافتراضية</span>
           </Link>
 
-          <button
-            type="button"
-            onClick={handleFavorites}
-            aria-disabled="true"
-            className="tz-nav-item w-full rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+          <Link
+            to="/favorites"
+            aria-current={isFavorites ? 'page' : undefined}
+            className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-12 font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
           >
-            <AppIcon name="bookmark" size={20} className="shrink-0" />
+            <AppIcon
+              name="bookmark"
+              size={20}
+              fill={isFavorites ? 'currentColor' : 'none'}
+              className="shrink-0"
+            />
             <span>المفضلة</span>
-          </button>
+            <span className="ms-auto px-2 py-0.5 rounded-full font-mono text-mono-badge bg-surface-card tz-teal-text border border-primary/15">
+              {favoriteCount}
+            </span>
+          </Link>
         </nav>
       </div>
 
@@ -116,7 +121,7 @@ export default function Sidebar({ isOpen = true, onCollapse }) {
         <Link
           to="/settings"
           aria-current={isSettings ? 'page' : undefined}
-          className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-[48px] font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+          className="tz-nav-item rounded-xl flex items-center gap-3 pe-4 ps-3 min-h-12 font-label text-label-md focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
         >
           <AppIcon name="settings" size={20} className="shrink-0" />
           <span>الإعدادات</span>

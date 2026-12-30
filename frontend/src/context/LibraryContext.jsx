@@ -8,6 +8,8 @@ import {
   moveBooksToShelf as apiMoveBooksToShelf,
   removeBook as apiRemoveBook,
   removeBooks as apiRemoveBooks,
+  updateBookFavorite as apiUpdateBookFavorite,
+  updateBooksFavorite as apiUpdateBooksFavorite,
   updateBookMetadata as apiUpdateBookMetadata,
   updateProgress as apiUpdateProgress,
 } from '../services/api'
@@ -30,6 +32,17 @@ const TITLE_COLLATOR = new Intl.Collator(['ar', 'fr', 'en'], {
 function parseBookTimestamp(value) {
   const timestamp = Date.parse(value)
   return Number.isNaN(timestamp) ? 0 : timestamp
+}
+
+function favoriteAnnouncement(isFavorite, count = 1) {
+  if (count > 1) {
+    return isFavorite
+      ? `تمت إضافة ${count} كتب إلى المفضلة.`
+      : `تمت إزالة ${count} كتب من المفضلة.`
+  }
+  return isFavorite
+    ? 'تمت الإضافة إلى المفضلة.'
+    : 'تمت الإزالة من المفضلة.'
 }
 
 const BOOK_SORT_COMPARATORS = {
@@ -292,6 +305,86 @@ export function LibraryProvider({ children }) {
     [],
   )
 
+  const batchSetFavorite = useCallback(
+    async (bookIds, isFavorite) => {
+      const ids = collectTargetIds(bookIds)
+      if (ids.length === 0) {
+        return {
+          success: false,
+          isFavorite: Boolean(isFavorite),
+          bookIds: [],
+          updatedCount: 0,
+          missingIds: [],
+          error: 'No books selected',
+        }
+      }
+      const nextFavorite = Boolean(isFavorite)
+      const targetKeys = new Set(ids.map((id) => String(id)))
+      const previousFavorites = new Map(
+        books
+          .filter((book) => targetKeys.has(String(book.id)))
+          .map((book) => [String(book.id), Boolean(book.isFavorite)]),
+      )
+
+      setBooks((prev) =>
+        prev.map((book) =>
+          targetKeys.has(String(book.id))
+            ? { ...book, isFavorite: nextFavorite }
+            : book,
+        ),
+      )
+
+      const result =
+        ids.length === 1
+          ? await apiUpdateBookFavorite(ids[0], nextFavorite)
+          : await apiUpdateBooksFavorite(ids, nextFavorite)
+
+      if (!result?.success) {
+        setBooks((prev) =>
+          prev.map((book) => {
+            const key = String(book.id)
+            if (!targetKeys.has(key) || !previousFavorites.has(key)) {
+              return book
+            }
+            return { ...book, isFavorite: previousFavorites.get(key) }
+          }),
+        )
+        announce(
+          ids.length > 1
+            ? 'تعذّر تحديث الكتب المفضلة. تحقّق من الاتصال بالخادم المحلي.'
+            : 'تعذّر تحديث المفضلة. تحقّق من الاتصال بالخادم المحلي.',
+        )
+        return result
+      }
+
+      const confirmedFavorite =
+        typeof result.isFavorite === 'boolean'
+          ? result.isFavorite
+          : nextFavorite
+      if (confirmedFavorite !== nextFavorite) {
+        setBooks((prev) =>
+          prev.map((book) =>
+            targetKeys.has(String(book.id))
+              ? { ...book, isFavorite: confirmedFavorite }
+              : book,
+          ),
+        )
+      }
+      announce(favoriteAnnouncement(confirmedFavorite, ids.length))
+      return result
+    },
+    [announce, books],
+  )
+
+  const toggleFavorite = useCallback(
+    async (bookId) => {
+      const target = books.find((book) => String(book.id) === String(bookId))
+      if (!target) return null
+      return batchSetFavorite([bookId], !target.isFavorite)
+    },
+    [batchSetFavorite, books],
+  )
+
   const updateBookMetadata = useCallback(
     async (bookId, updates) => {
       const updated = await apiUpdateBookMetadata(bookId, updates)
@@ -514,6 +607,8 @@ export function LibraryProvider({ children }) {
       confirmRemove,
       updateBookMetadata,
       updateBookProgress,
+      toggleFavorite,
+      batchSetFavorite,
       addShelf,
       announcement,
       announce,
@@ -564,6 +659,8 @@ export function LibraryProvider({ children }) {
       confirmRemove,
       updateBookMetadata,
       updateBookProgress,
+      toggleFavorite,
+      batchSetFavorite,
       addShelf,
       announcement,
       announce,
