@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(SCRIPT_DIR, '..')
 const NPM = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+const PNPM = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm'
 const SYNTAX_ROOTS = ['backend', 'electron', 'scripts']
 const GENERAL_IGNORED_DIRS = new Set(['node_modules', '.git'])
 const BACKEND_IGNORED_DIRS = new Set([
@@ -27,8 +28,7 @@ const CHECK_DEFINITIONS = [
   {
     id: 'lint',
     label: 'Frontend ESLint',
-    command: NPM,
-    args: ['--prefix', 'frontend', 'run', 'lint'],
+    run: () => runFrontendScript('lint'),
   },
   {
     id: 'smoke',
@@ -39,8 +39,7 @@ const CHECK_DEFINITIONS = [
   {
     id: 'build',
     label: 'Frontend production build',
-    command: NPM,
-    args: ['--prefix', 'frontend', 'run', 'build'],
+    run: () => runFrontendScript('build'),
   },
   {
     id: 'offline',
@@ -125,6 +124,19 @@ function combineOutput(result) {
 
 function buildCommandFailure(result) {
   return combineOutput(result) || `Process exited with code ${result.code}`
+}
+
+async function runFrontendScript(script) {
+  const pnpmCheck = await runCommand(PNPM, ['--version'])
+  const usePnpm = pnpmCheck.code === 0
+  const command = usePnpm ? PNPM : NPM
+  const args = usePnpm
+    ? ['--dir', 'frontend', 'run', script]
+    : ['--prefix', 'frontend', 'run', script]
+  const result = await runCommand(command, args)
+  return result.code === 0
+    ? { ok: true, output: combineOutput(result) }
+    : { ok: false, detail: buildCommandFailure(result) }
 }
 
 function formatDuration(durationMs) {
