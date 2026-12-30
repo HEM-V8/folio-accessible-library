@@ -45,14 +45,8 @@ jobs:
             frontend/pnpm-lock.yaml
             backend/pnpm-lock.yaml
 
-      - name: Install root dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install frontend dependencies
-        run: pnpm --dir frontend install --frozen-lockfile
-
-      - name: Install backend dependencies
-        run: pnpm --dir backend install --frozen-lockfile
+      - name: Install workspace dependencies
+        run: pnpm install -r --frozen-lockfile --prod=false
 
       - name: Run verification suite
         run: npm run verify
@@ -109,11 +103,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends build-essential python3
 
-      - name: Install root dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Install frontend dependencies
-        run: pnpm --dir frontend install --frozen-lockfile
+      - name: Install workspace dependencies
+        run: pnpm install -r --frozen-lockfile --prod=false
 
       - name: Build frontend
         run: pnpm --dir frontend run build
