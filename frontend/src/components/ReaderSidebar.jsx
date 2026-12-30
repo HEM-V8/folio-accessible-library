@@ -81,7 +81,7 @@ function SidebarTabs({ activeTab, onChange }) {
             tabIndex={isActive ? 0 : -1}
             onClick={() => onChange(tab.key)}
             onKeyDown={handleKeyDown}
-            className={`min-h-12 border-t-2 px-2 py-2 text-center font-label text-label-md whitespace-normal transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC] ${
+            className={`min-h-12 border-t-2 px-2 py-2 text-center font-label text-label-md whitespace-normal transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#80D5FC] ${
               isActive
                 ? 'border-[#80D5FC] bg-[#80D5FC]/10 text-[#80D5FC]'
                 : 'border-transparent text-[#D4D4DC] hover:bg-white/10 hover:text-[#F1F1F1]'
@@ -181,7 +181,7 @@ function PageThumbnail({
     >
       <span
         data-active={isActive ? 'true' : 'false'}
-        className={`relative block aspect-[3/4] w-full overflow-hidden rounded-sm border p-1.5 transition-colors duration-state-change ease-state-change ${
+        className={`relative block aspect-3/4 w-full overflow-hidden rounded-sm border p-1.5 transition-colors duration-state-change ease-state-change ${
           isActive
             ? 'border-[#80D5FC] bg-[#323236] shadow-[0_0_0_3px_rgba(128,213,252,0.22)]'
             : 'border-white/15 bg-[#323236] group-hover:border-[#80D5FC]/70'
@@ -328,7 +328,7 @@ function ThumbnailPanel({
       hidden={!active}
       tabIndex={0}
       ref={scrollRef}
-      className="min-h-0 flex-1 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC]"
+      className="min-h-0 flex-1 overflow-y-auto focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#80D5FC]"
     >
       {renderBody()}
     </div>
@@ -343,7 +343,7 @@ function OutlinePanel({ active, items, loading, currentPage, onSelectPage }) {
       aria-labelledby="reader-sidebar-tab-toc"
       hidden={!active}
       tabIndex={0}
-      className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC]"
+      className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#80D5FC]"
     >
       {items.length > 0 ? (
         <ul className="flex flex-col gap-1">
@@ -365,7 +365,7 @@ function OutlinePanel({ active, items, loading, currentPage, onSelectPage }) {
                     paddingInlineStart: `${12 + depth * 16}px`,
                     paddingInlineEnd: '12px',
                   }}
-                  className={`flex min-h-12 w-full min-w-0 items-center rounded-md py-2 text-start font-body text-body-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#80D5FC] disabled:cursor-default disabled:opacity-60 ${
+                  className={`flex min-h-12 w-full min-w-0 items-center rounded-md py-2 text-start font-body text-body-md transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#80D5FC] disabled:cursor-default disabled:opacity-60 ${
                     isActive
                       ? 'bg-[#80D5FC]/15 font-semibold text-[#80D5FC]'
                       : 'text-[#F1F1F1] hover:bg-white/10'
@@ -373,7 +373,7 @@ function OutlinePanel({ active, items, loading, currentPage, onSelectPage }) {
                 >
                   <span
                     dir="auto"
-                    className="block min-w-0 text-start whitespace-normal break-words"
+                    className="block min-w-0 text-start whitespace-normal wrap-break-word"
                   >
                     {item.title}
                   </span>

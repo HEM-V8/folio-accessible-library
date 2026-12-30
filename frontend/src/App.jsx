@@ -12,6 +12,7 @@ import LibraryDashboard from './screens/LibraryDashboard'
 
 const BookshelfView = lazy(() => import('./screens/BookshelfView'))
 const EbookReader = lazy(() => import('./screens/EbookReader'))
+const FavoritesView = lazy(() => import('./screens/FavoritesView'))
 const LibraryEmpty = lazy(() => import('./screens/LibraryEmpty'))
 const Settings = lazy(() => import('./screens/Settings'))
 
@@ -83,6 +84,14 @@ function App() {
             element={
               <LazyRoute>
                 <BookshelfView />
+              </LazyRoute>
+            }
+          />
+          <Route
+            path="/favorites"
+            element={
+              <LazyRoute>
+                <FavoritesView />
               </LazyRoute>
             }
           />

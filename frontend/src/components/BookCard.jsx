@@ -11,6 +11,8 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
     isBookSelected,
     toggleBookSelection,
     openRemoveConfirm,
+    isSelectionMode,
+    toggleFavorite,
   } = useLibrary()
   const [imageFailed, setImageFailed] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
@@ -24,6 +26,8 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
   const title = formatBookTitle(book.title) || 'كتاب بلا عنوان'
   const author = book.author || 'مؤلف غير معروف'
   const isSelected = isBookSelected(book.id)
+  const isFavorite = Boolean(book.isFavorite)
+  const showSelectionCheckbox = isSelectionMode || isSelected
 
   useEffect(() => {
     if (!isMenuOpen) return undefined
@@ -135,23 +139,47 @@ export default function BookCard({ book, onMove, onDetails, priority = false }) 
             )}
           </button>
 
-          <span className="pointer-events-none absolute top-2.5 end-2.5 px-2 py-0.5 rounded-sm bg-surface-card/95 text-on-surface border border-surface-container-high font-mono text-mono-badge shadow-sm">
+          <span className="pointer-events-none absolute top-2.5 right-2.5 px-2 py-0.5 rounded-sm bg-surface-card/95 text-on-surface border border-surface-container-high font-mono text-mono-badge shadow-sm">
             {book.format}
           </span>
 
-          <label className="tz-card-check-wrap absolute top-0 start-0 w-12 h-12 min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer">
-            <input
-              type="checkbox"
-              checked={isSelected}
-              onChange={handleToggleSelection}
+          {showSelectionCheckbox ? null : (
+            <button
+              type="button"
               aria-label={
-                isSelected
-                  ? `إلغاء تحديد كتاب ${title}`
-                  : `تحديد كتاب ${title}`
+                isFavorite
+                  ? `إزالة ${title} من المفضلة`
+                  : `إضافة ${title} إلى المفضلة`
               }
-              className="tz-card-checkbox w-5 h-5 rounded border-2 border-outline bg-surface-card text-primary accent-primary focus:ring-2 focus:ring-primary cursor-pointer shadow-sm"
-            />
-          </label>
+              aria-pressed={isFavorite}
+              title={isFavorite ? 'إزالة من المفضلة' : 'إضافة إلى المفضلة'}
+              onClick={() => toggleFavorite(book.id)}
+              className="tz-fav-toggle absolute left-2 top-2 z-10 inline-flex h-10 w-10 min-h-[40px] min-w-[40px] cursor-pointer items-center justify-center rounded-full border border-surface-container-high bg-white/95 shadow-sm transition-transform after:absolute after:-inset-1 after:content-[''] hover:scale-105 focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+            >
+              <AppIcon
+                name="bookmark"
+                size={20}
+                fill={isFavorite ? 'currentColor' : 'none'}
+                className={isFavorite ? 'text-[#D97706]' : 'text-[#475569]'}
+              />
+            </button>
+          )}
+
+          {showSelectionCheckbox ? (
+            <label className="tz-card-check-wrap absolute left-1 top-1 z-20 w-12 h-12 min-w-[48px] min-h-[48px] flex items-center justify-center cursor-pointer">
+              <input
+                type="checkbox"
+                checked={isSelected}
+                onChange={handleToggleSelection}
+                aria-label={
+                  isSelected
+                    ? `إلغاء تحديد كتاب ${title}`
+                    : `تحديد كتاب ${title}`
+                }
+                className="tz-card-checkbox w-5 h-5 rounded border-2 border-outline bg-surface-card text-primary accent-primary focus:ring-2 focus:ring-primary cursor-pointer shadow-sm"
+              />
+            </label>
+          ) : null}
         </div>
 
         <div className="flex flex-col gap-1">

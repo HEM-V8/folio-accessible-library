@@ -49,6 +49,11 @@ function ensureColumn(table, column, definition) {
 }
 
 ensureColumn('books', 'last_location', 'TEXT')
+ensureColumn(
+  'books',
+  'is_favorite',
+  'INTEGER NOT NULL DEFAULT 0 CHECK (is_favorite IN (0, 1))',
+)
 
 export const DEFAULT_SHELVES = [
   { name: 'الروايات العربية', direction: 'rtl', colorTheme: 'teal' },

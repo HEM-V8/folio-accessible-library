@@ -220,6 +220,10 @@ try {
     bookColumns.includes('last_location'),
     'books.last_location column must exist after migration',
   )
+  assert.ok(
+    bookColumns.includes('is_favorite'),
+    'books.is_favorite column must exist after migration',
+  )
 
   checkpoint('Checking seeded shelves')
   const shelves = db.prepare('SELECT COUNT(*) AS count FROM shelves').get().count
@@ -494,6 +498,77 @@ try {
   })
   assert.equal(invalidPatch.status, 400, 'Malformed last_location must return HTTP 400')
 
+  checkpoint('Verifying favorite persistence and payloads')
+  assert.equal(bookBody.isFavorite, false, 'Book payload must default isFavorite to false')
+  const favoriteResponse = await fetch(`${url}/api/books/${testBookId}/favorite`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isFavorite: true }),
+  })
+  assert.equal(favoriteResponse.status, 200, 'PATCH favorite must return HTTP 200')
+  const favoriteBody = await favoriteResponse.json()
+  assert.equal(favoriteBody.success, true, 'Favorite PATCH must report success')
+  assert.equal(favoriteBody.bookId, testBookId, 'Favorite PATCH must echo the book id')
+  assert.equal(favoriteBody.isFavorite, true, 'Favorite PATCH must echo isFavorite')
+  assert.equal(
+    favoriteBody.book?.isFavorite,
+    true,
+    'Favorite PATCH book payload must expose isFavorite',
+  )
+  const storedFavorite = db
+    .prepare('SELECT is_favorite FROM books WHERE id = ?')
+    .get(testBookId)
+  assert.equal(storedFavorite.is_favorite, 1, 'SQLite must store is_favorite as 1')
+
+  const favoriteBookResponse = await fetch(`${url}/api/books/${testBookId}`)
+  const favoriteBookBody = await favoriteBookResponse.json()
+  assert.equal(favoriteBookBody.isFavorite, true, 'GET book must expose stored isFavorite')
+  const favoriteListResponse = await fetch(`${url}/api/books`)
+  const favoriteListBody = await favoriteListResponse.json()
+  assert.equal(
+    favoriteListBody.books.find((book) => book.id === testBookId)?.isFavorite,
+    true,
+    'GET /api/books must expose isFavorite on list items',
+  )
+
+  const unfavoriteResponse = await fetch(`${url}/api/books/${testBookId}/favorite`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ is_favorite: false }),
+  })
+  assert.equal(unfavoriteResponse.status, 200, 'Snake-case favorite PATCH must return HTTP 200')
+  const unfavoriteBody = await unfavoriteResponse.json()
+  assert.equal(unfavoriteBody.isFavorite, false, 'Favorite PATCH must support false')
+  assert.equal(
+    db.prepare('SELECT is_favorite FROM books WHERE id = ?').get(testBookId).is_favorite,
+    0,
+    'SQLite must clear is_favorite to 0',
+  )
+
+  for (const testCase of [
+    { body: {}, label: 'missing favorite flag' },
+    { body: { isFavorite: 'true' }, label: 'non-boolean favorite flag' },
+  ]) {
+    const response = await fetch(`${url}/api/books/${testBookId}/favorite`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(testCase.body),
+    })
+    assert.equal(response.status, 400, `${testCase.label} must return HTTP 400`)
+  }
+  const invalidFavoriteId = await fetch(`${url}/api/books/not-an-id/favorite`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isFavorite: true }),
+  })
+  assert.equal(invalidFavoriteId.status, 400, 'Invalid favorite book id must return HTTP 400')
+  const missingFavoriteBook = await fetch(`${url}/api/books/999999/favorite`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ isFavorite: true }),
+  })
+  assert.equal(missingFavoriteBook.status, 404, 'Favorite PATCH for missing book must return HTTP 404')
+
   checkpoint('Verifying metadata PATCH updates normalized relations and FTS')
   const metadataPatch = await fetch(`${url}/api/books/${testBookId}`, {
     method: 'PATCH',
@@ -703,6 +778,77 @@ try {
     400,
     'Unsupported upload extensions must return HTTP 400',
   )
+
+  checkpoint('Verifying batch favorite updates')
+  const batchFavoriteResponse = await fetch(`${url}/api/books/batch-favorite`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      ids: [testBookId, uploadBody.book.id, testBookId],
+      isFavorite: true,
+    }),
+  })
+  assert.equal(
+    batchFavoriteResponse.status,
+    200,
+    'POST /api/books/batch-favorite must return HTTP 200',
+  )
+  const batchFavoriteBody = await batchFavoriteResponse.json()
+  assert.equal(batchFavoriteBody.success, true, 'Batch favorite must report success')
+  assert.equal(batchFavoriteBody.isFavorite, true, 'Batch favorite must echo isFavorite')
+  assert.deepEqual(
+    batchFavoriteBody.bookIds,
+    [testBookId, uploadBody.book.id],
+    'Batch favorite must deduplicate book ids',
+  )
+  assert.equal(batchFavoriteBody.updatedCount, 2, 'Batch favorite must report updated count')
+  const storedBatchFavorites = db
+    .prepare('SELECT id, is_favorite FROM books WHERE id IN (?, ?) ORDER BY id ASC')
+    .all(testBookId, uploadBody.book.id)
+    .map((row) => row.is_favorite)
+  assert.deepEqual(
+    storedBatchFavorites,
+    [1, 1],
+    'Batch favorite must persist is_favorite for all books',
+  )
+
+  const missingBatchFavorite = await fetch(`${url}/api/books/batch-favorite`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids: [testBookId, 999999], isFavorite: false }),
+  })
+  assert.equal(
+    missingBatchFavorite.status,
+    404,
+    'Batch favorite with a missing book must return HTTP 404',
+  )
+  const missingBatchFavoriteBody = await missingBatchFavorite.json()
+  assert.deepEqual(
+    missingBatchFavoriteBody.missingIds,
+    [999999],
+    'Batch favorite must report missing book ids',
+  )
+  assert.equal(
+    db.prepare('SELECT is_favorite FROM books WHERE id = ?').get(testBookId).is_favorite,
+    1,
+    'Failed batch favorite must not partially modify rows',
+  )
+
+  for (const testCase of [
+    { body: { ids: [], isFavorite: true }, label: 'empty ids' },
+    { body: { ids: [testBookId], isFavorite: 'true' }, label: 'non-boolean isFavorite' },
+  ]) {
+    const response = await fetch(`${url}/api/books/batch-favorite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(testCase.body),
+    })
+    assert.equal(
+      response.status,
+      400,
+      `Batch favorite with ${testCase.label} must return HTTP 400`,
+    )
+  }
 
   checkpoint('Verifying single book removal without deleting the source file')
   const singleDeleteResponse = await fetch(`${url}/api/books/${testBookId}`, {

@@ -64,6 +64,7 @@ function normalizeBook(raw) {
     fileSize: raw.fileSize || '0 KB',
     isbn: raw.isbn || '',
     progress,
+    isFavorite: Boolean(raw.isFavorite ?? raw.is_favorite),
     pages: Number(raw.pages) || 0,
     currentPage,
     lastLocation,
@@ -818,6 +819,85 @@ export const updateProgress = withAsyncPipeline(
         bookId,
         progress: clamped,
         last_location: lastLocation,
+        error: error.message,
+        offline: true,
+      }
+    },
+  },
+)
+
+export const updateBookFavorite = withAsyncPipeline(
+  async (bookId, isFavorite) => {
+    const flag = Boolean(isFavorite)
+    const { data } = await api.patch(
+      `/books/${encodeURIComponent(bookId)}/favorite`,
+      { isFavorite: flag },
+    )
+    return {
+      ...data,
+      success: data?.success !== false,
+      bookId: data?.bookId ?? bookId,
+      isFavorite:
+        typeof data?.isFavorite === 'boolean' ? data.isFavorite : flag,
+      book: data?.book ? normalizeBook(data.book) : null,
+    }
+  },
+  {
+    fallbackValue: (error, bookId, isFavorite) => {
+      console.warn('[api] updateBookFavorite failed:', error.message)
+      return {
+        success: false,
+        bookId,
+        isFavorite: Boolean(isFavorite),
+        book: null,
+        error: error.message,
+        offline: true,
+      }
+    },
+  },
+)
+
+export const updateBooksFavorite = withAsyncPipeline(
+  async (bookIds, isFavorite) => {
+    const ids = normalizeIdList(bookIds)
+    if (!ids) {
+      return {
+        success: false,
+        isFavorite: Boolean(isFavorite),
+        bookIds: [],
+        updatedCount: 0,
+        missingIds: [],
+        error: 'No valid book ids provided',
+      }
+    }
+    const flag = Boolean(isFavorite)
+    const { data } = await api.post('/books/batch-favorite', {
+      ids,
+      isFavorite: flag,
+    })
+    const updatedIds = Array.isArray(data?.bookIds) ? data.bookIds : ids
+    const updatedCount = Number(data?.updatedCount)
+    return {
+      ...data,
+      success: data?.success !== false,
+      isFavorite:
+        typeof data?.isFavorite === 'boolean' ? data.isFavorite : flag,
+      bookIds: updatedIds,
+      updatedCount: Number.isFinite(updatedCount)
+        ? updatedCount
+        : updatedIds.length,
+      missingIds: Array.isArray(data?.missingIds) ? data.missingIds : [],
+    }
+  },
+  {
+    fallbackValue: (error, bookIds, isFavorite) => {
+      console.warn('[api] updateBooksFavorite failed:', error.message)
+      return {
+        success: false,
+        isFavorite: Boolean(isFavorite),
+        bookIds: Array.isArray(bookIds) ? bookIds : [bookIds],
+        updatedCount: 0,
+        missingIds: [],
         error: error.message,
         offline: true,
       }
