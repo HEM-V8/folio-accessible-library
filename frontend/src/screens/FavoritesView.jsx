@@ -62,6 +62,7 @@ export default function FavoritesView() {
   const [reminderIndex, setReminderIndex] = useState(() =>
     getDailyReminderIndex(REMINDERS.length),
   )
+  const [isReminderCollapsed, setIsReminderCollapsed] = useState(false)
   const sortRootRef = useRef(null)
   const sortButtonRef = useRef(null)
   const sortMenuRef = useRef(null)
@@ -225,6 +226,84 @@ export default function FavoritesView() {
             </div>
           ) : null}
         </div>
+
+        {favorites.length > 0 ? (
+          <section
+            id="fav-reminder-strip"
+            aria-label="إشراقة العلم والهمة"
+            className={`tz-reminder-card w-full px-4 flex items-center ${
+              isReminderCollapsed ? 'py-2 min-h-0' : 'py-3'
+            }`}
+          >
+            <div className="flex w-full flex-wrap items-center gap-3">
+              {isReminderCollapsed ? (
+                <span className="inline-flex min-w-0 flex-1 items-center gap-2 font-label text-label-md tz-muted">
+                  <AppIcon
+                    name="menu_book"
+                    size={18}
+                    className="shrink-0 tz-teal-text"
+                  />
+                  <span>إشراقة العلم والهمة</span>
+                </span>
+              ) : (
+                <>
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-(--tz-teal-soft) px-3 py-1.5 font-label text-label-md tz-teal-text">
+                    <AppIcon name="menu_book" size={16} />
+                    <span>{reminder.category}</span>
+                  </span>
+                  <div
+                    aria-live="polite"
+                    aria-atomic="true"
+                    className="flex min-w-[260px] flex-1 flex-wrap items-baseline justify-center gap-x-3 gap-y-1 text-center"
+                  >
+                    <span className="sr-only">{reminder.category}: </span>
+                    <p className="font-reading-ar text-xl leading-loose tz-ink">
+                      «{reminder.text}»
+                    </p>
+                    <span className="font-body text-body-md tz-muted">
+                      — {reminder.source}
+                    </span>
+                  </div>
+                </>
+              )}
+
+              <div className="flex shrink-0 items-center gap-1">
+                {!isReminderCollapsed ? (
+                  <button
+                    key="next-reminder"
+                    type="button"
+                    onClick={handleNextReminder}
+                    aria-label="عرض تذكرة أخرى"
+                    className="inline-flex min-h-12 min-w-12 items-center justify-center gap-2 rounded-full px-3 font-label text-label-md tz-muted transition-colors hover:bg-black/5 hover:text-primary focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                  >
+                    <AppIcon name="sync" size={18} />
+                    <span>تذكرة أخرى</span>
+                  </button>
+                ) : null}
+                <button
+                  key="toggle-reminder"
+                  type="button"
+                  onClick={() =>
+                    setIsReminderCollapsed((collapsed) => !collapsed)
+                  }
+                  aria-expanded={!isReminderCollapsed}
+                  aria-controls="fav-reminder-strip"
+                  aria-label={
+                    isReminderCollapsed
+                      ? 'إظهار إشراقة العلم والهمة'
+                      : 'طي إشراقة العلم والهمة'
+                  }
+                  className="inline-flex min-h-12 min-w-12 items-center justify-center rounded-full tz-muted transition-colors hover:bg-black/5 hover:text-primary focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary"
+                >
+                  <AppIcon
+                    name={isReminderCollapsed ? 'expand_more' : 'expand_less'}
+                    size={20}
+                  />
+                </button>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         {favorites.length === 0 ? (
           <div className="flex flex-1 items-center justify-center py-12">
