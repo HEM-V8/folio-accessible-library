@@ -25,10 +25,8 @@ yarn-error.log*
 !.vscode/extensions.json
 .idea/
 
-# Desktop-native Electron packaging (kept locally only, never tracked)
-/electron/
+# Desktop-native Electron packaging output (kept locally, never tracked)
 /release/
-/build/
 *.AppImage
 *.deb
 *.exe
@@ -41,9 +39,6 @@ install-desktop-entry.sh
 /AGENTS.md
 /DECISIONS.md
 /opencode.json
-/package.json
-/pnpm-lock.yaml
-/pnpm-workspace.yaml
 /.opencode/
 
 # Generated PDF.js fonts/cmaps copied by Vite from node_modules
