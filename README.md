@@ -1,35 +1,78 @@
-# Accessible E-Book Library (Web SPA)
+<p align="center">
+  <img src="build/icon.png" alt="Folio Accessible Library glossy app icon" width="160" height="160">
+</p>
 
-**المكتبة الإلكترونية المحلية الشاملة | Bibliothèque Numérique Locale Inclusive**
+<h1 align="center">Folio Accessible Library<br><span dir="rtl">مكتبة فوليو للكتب الرقمية</span></h1>
 
-A local-first, privacy-focused e-book library delivered as a **Web SPA**:
+<p align="center">
+  <strong>Local-first, offline, accessible e-book library for Arabic, French, and English.</strong><br>
+  <span dir="rtl"><strong>مكتبة إلكترونية محلية تعمل دون اتصال، مصممة للوصول الشامل بالعربية والفرنسية والإنجليزية.</strong></span>
+</p>
 
-- `frontend/` — React 19 + Vite 8 + TailwindCSS single-page application.
-- `backend/` — Express.js API backed by an embedded SQLite 3 database with FTS5 full-text search.
-- `docs/` — architecture, database, API, frontend, and developer documentation.
+<p align="center">
+  <a href="https://hem-v8.github.io/folio-accessible-library/"><strong>Live Showcase | المعرض المباشر</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/HEM-V8/folio-accessible-library/releases/latest"><strong>Releases | الإصدارات</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/HEM-V8/folio-accessible-library"><strong>GitHub</strong></a>
+</p>
 
-The platform centralizes, deduplicates, and organizes scattered e-books (`.epub`, `.pdf`, `.mobi`, `.azw3`) with a WCAG 2.2 AAA **accessibility target** and Arabic/French/English RTL/LTR support. Full-text reading and browser upload are implemented for EPUB/PDF; MOBI/AZW3 currently receive filename-derived metadata with no content extraction. Known accessibility gaps are documented in the frontend guide rather than treated as full conformance.
-
-> **Repository scope:** only the Web SPA (`frontend/` + `backend/`), `docs/`, CI configuration, and this README are tracked. Desktop-native Electron packaging (`electron/`, `release/`, `build/`, `install-desktop-entry.sh`, `.deb`/`.AppImage`/`.exe`/`.dmg` artifacts) is intentionally **local-only** and excluded by `.gitignore`. It is not required to run, test, or deploy the Web SPA.
+<p align="center">
+  <sub>Showcase hosted on GitHub Pages (<a href="https://github.io">https://github.io</a>) at <a href="https://hem-v8.github.io/folio-accessible-library/">https://hem-v8.github.io/folio-accessible-library/</a></sub>
+</p>
 
 ---
 
-## Quick Start (Web SPA)
+## Overview | نظرة عامة
 
-**Prerequisites:** Node.js 20+ and npm.
+**English:** Folio Accessible Library centralizes, deduplicates, and organizes local e-books (`.epub`, `.pdf`, `.mobi`, `.azw3`) in a private, offline-first workspace. It ships as a **Web SPA** (`frontend/` + `backend/`) and a **multi-OS desktop app** (Electron) with a bilingual Arabic/English showcase page in `landing/`. Reading and browser upload are implemented for EPUB and PDF; MOBI/AZW3 currently receive filename-derived metadata and no content extraction. Accessibility is treated as a product requirement and WCAG 2.2 AAA is the design target; known gaps are documented in the frontend guide instead of claiming full conformance.
 
-### 1. Install dependencies
+**العربية:** تجمع **مكتبة فوليو** كتبك الإلكترونية المحلية (`.epub` و`.pdf` و`.mobi` و`.azw3`) وتنظّمها وتزيل تكرارها داخل مساحة عمل خاصة تعمل دون اتصال. يأتي المشروع كتطبيق ويب أحادي الصفحة (`frontend/` + `backend/`) وتطبيق سطح مكتب متعدد الأنظمة (Electron)، مع صفحة عرض تعريفية باللغتين في `landing/`. القراءة والرفع من المتصفح مدعومان لصيغتي EPUB وPDF، أما MOBI/AZW3 فتحصل حاليًا على بيانات وصفية مشتقة من اسم الملف دون استخراج للمحتوى. سهولة الوصول متطلب أساسي، ومعيار WCAG 2.2 AAA هو الهدف التصميمي، مع توثيق الفجوات المتبقية في دليل الواجهة بدل ادعاء المطابقة الكاملة.
+
+> **Repository scope | نطاق المستودع:** Web SPA, Electron desktop shell, landing showcase, icons in `build/`, workflows, docs, and verification scripts are tracked. Build outputs under `release/`, dependency folders, local runtime databases/covers/uploads, and environment files remain gitignored.
+
+---
+
+## Download | التحميل
+
+Direct one-click installers from the latest GitHub Release. The landing page also binds every download button to the exact `asset.browser_download_url` returned by the GitHub Releases API, with `releases/latest/download/...` URLs and the release page as fallbacks.
+
+| النظام / OS | الملف / Installer | التحميل المباشر / Direct Download |
+| :--- | :--- | :--- |
+| Linux (Ubuntu / Debian, x64) | `.deb` | [folio-accessible-library_1.0.0_amd64.deb](https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/folio-accessible-library_1.0.0_amd64.deb) |
+| Linux (portable, x64) | `.AppImage` | [Folio Accessible Library-1.0.0.AppImage](https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library-1.0.0.AppImage) |
+| Windows 10 / 11 (64-bit) | `.exe` (NSIS installer) | [Folio Accessible Library Setup 1.0.0.exe](https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library%20Setup%201.0.0.exe) |
+| macOS (Apple Silicon, arm64) | `.dmg` | [Folio Accessible Library-1.0.0-arm64.dmg](https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library-1.0.0-arm64.dmg) |
+
+All assets, including the Windows portable `.exe`, macOS `.zip`, and builds for other architectures when available, are published on the [Releases page](https://github.com/HEM-V8/folio-accessible-library/releases/latest). The desktop app uses the glossy icon at `build/icon.png` (with generated `.ico` and `.icns` variants for Windows and macOS).
+
+---
+
+## Features | المميزات
+
+| Feature | الميزة | Details |
+| :--- | :--- | :--- |
+| **Offline SQLite / FTS5** | **عمل محلي دون اتصال مع SQLite / FTS5** | Embedded SQLite 3 database in a normalized 3NF schema (`books`, `authors`, `book_authors`, `tags`, `book_tags`, `shelves`, `shelf_books`) with FTS5 full-text search. No external database server, cloud account, or network dependency is required to use the library. |
+| **Vertical PDF Reader + Thumbnails** | **قارئ PDF عمودي + مصغرات الصفحات** | Dark, focused reading workspace with vertically stacked PDF pages, lazy page rendering, a thumbnail sidebar for every page, table of contents, in-book search, zoom controls, Fit Width, and saved reading position. |
+| **Favorites + Daily Knowledge Reminders** | **المفضلة + إشعارات العلم اليومية** | Dedicated favorites view with recent/title/progress sorting, selection actions, and a daily rotating knowledge strip featuring Qur'an, Hadith, companions, and scholars reminders with next/collapse controls and screen-reader announcements. |
+| **WCAG AAA Accessibility** | **إمكانية وصول WCAG AAA** | Designed against WCAG 2.2 AAA: 7:1 contrast tokens, 18px base typography, 90%–150% text scaling, dyslexia-friendly font toggle, 48×48px targets, complete keyboard navigation, visible focus indicators, live-region announcements, TTS, voice search with typed fallback, and a non-drag "Move to Shelf" dialog. Remaining gaps are tracked in [docs/04-FRONTEND-GUIDE.md](docs/04-FRONTEND-GUIDE.md). |
+| **EPUB Reader + TTS** | **قارئ EPUB + القراءة الصوتية** | Warm-paper EPUB reading mode with accessible text rendering, language-aware RTL/LTR typography, progress persistence, and text-to-speech that degrades gracefully when unsupported. |
+| **Local Ingestion + SHA-256 Deduplication** | **فهرسة محلية + منع التكرار بـ SHA-256** | Recursive folder scans, `chokidar` watcher support, single/multiple/folder browser uploads, and cryptographic deduplication using SHA-256 (`file_hash` UNIQUE, NIST FIPS 180-4). Original files are never deleted by the scanner or deduplication flow. |
+| **Smart Library Management** | **إدارة مكتبة ذكية** | Metadata drawer and editing, virtual shelves with drag-and-drop plus keyboard-accessible move modal, voice search fallback, cover optimization, and bilingual Arabic/French/English interface content with RTL/LTR direction driven by language. |
+| **Multi-OS Desktop + Showcase** | **تطبيق سطح مكتب متعدد الأنظمة + معرض ويب** | Electron desktop app for Linux, Windows, and macOS with tray integration, native folder picker, zoom controls, and a GitHub Pages landing page with an OS-aware download CTA and live download counter. |
+
+---
+
+## Quick Start (Web SPA) | التشغيل السريع
+
+**Prerequisites | المتطلبات:** Node.js 20+ and npm. Desktop packaging additionally needs the native build prerequisites for the target OS.
 
 ```bash
+# 1. Install dependencies | تثبيت الاعتماديات
 npm --prefix backend install
 npm --prefix frontend install
-```
 
-Both packages are standalone: neither `backend/package.json` nor `frontend/package.json` depends on Electron at runtime.
-
-### 2. Run in development
-
-```bash
+# 2. Development | التشغيل للتطوير
 # Terminal 1 — Express API on http://127.0.0.1:5000
 npm --prefix backend run dev
 
@@ -39,16 +82,16 @@ npm --prefix frontend run dev
 
 The frontend talks to `http://127.0.0.1:5000` by default. Override it at build/dev time with `VITE_API_ORIGIN`.
 
-### 3. Run the production SPA (single origin)
+### Production SPA | نسخة الإنتاج
 
 ```bash
 npm --prefix frontend run build
 npm --prefix backend start
 ```
 
-The backend serves `frontend/dist` when it exists, including SPA fallback routing for client-side routes, and exposes the API under `/api`. Open `http://127.0.0.1:5000`.
+The backend serves `frontend/dist` when it exists, including SPA fallback routing, and exposes the API under `/api`. Open `http://127.0.0.1:5000`.
 
-### Backend environment variables
+### Backend environment variables | متغيرات بيئة الخادم
 
 | Variable | Default | Purpose |
 | :--- | :--- | :--- |
@@ -57,129 +100,145 @@ The backend serves `frontend/dist` when it exists, including SPA fallback routin
 | `LIBRARY_DB_PATH` | `<data dir>/library.db` | Explicit SQLite database path. |
 | `FRONTEND_DIST` | `frontend/dist` | Built SPA directory served by Express. |
 
-`COVERS_DIR` and `UPLOADS_DIR` are derived paths exported by `backend/db/database.js`, not environment variables. In browser development, set `VITE_API_ORIGIN` to override the default API origin `http://127.0.0.1:5000`.
+`COVERS_DIR` and `UPLOADS_DIR` are derived paths exported by `backend/db/database.js`, not environment variables.
 
 ---
 
-## Verification
+## Verification | التحقق
 
-Run the same checks as CI locally:
+Run the full quality gate from the repository root:
 
 ```bash
-# Backend syntax + API health + SQLite 3NF/FTS5 smoke test (uses a temp database)
+npm run verify
+```
+
+**What `npm run verify` checks | ماذا يتحقق الأمر:**
+
+1. JavaScript syntax (`node --check`) across `backend/`, `electron/`, and `scripts/`.
+2. Frontend ESLint (`frontend/`).
+3. Backend smoke test (`npm --prefix backend test`) against a temporary SQLite database.
+4. Frontend production build (`frontend/dist/`).
+5. Offline asset audit: confirms required `fonts/` and `pdfjs/` assets exist and no forbidden `googleapis.com`/`gstatic.com` references appear in the built app.
+
+The smoke test boots the Express API on an ephemeral port with a temporary `USER_DATA_PATH` and verifies the 3NF tables, FTS5 index, health/static serving, PDF/EPUB metadata, Range file streaming, progress/metadata updates, and multipart uploads. It does not exercise frontend behavior; there is no frontend automated test script. Install dependencies before running verification, and use the same `pnpm install --frozen-lockfile --prod=false` setup as CI if you use pnpm workspaces.
+
+Individual checks:
+
+```bash
 node --check backend/server.js
 npm --prefix backend test
-
-# Frontend lint and production build
 npm --prefix frontend run lint
 npm --prefix frontend run build
 ```
 
-The smoke test boots the Express API on an ephemeral port with a temporary `USER_DATA_PATH` and verifies the 3NF tables, FTS5 index, health/static serving, PDF/EPUB metadata, Range file streaming, progress/metadata PATCH updates, and multipart uploads. It does not exercise frontend behavior; there is no frontend automated test script.
+---
+
+## Desktop Packaging & Releases | حزم سطح المكتب والإصدارات
+
+The Electron shell lives in `electron/`, with packaging configured in the root `package.json` and icons in `build/`.
+
+```bash
+npm --prefix frontend run build
+npm run dist
+```
+
+Outputs are written to `release/` (gitignored). On Linux, electron-builder produces:
+
+- `release/Folio Accessible Library-1.0.0.AppImage`
+- `release/folio-accessible-library_1.0.0_amd64.deb`
+- `release/linux-unpacked/` for unpacked smoke testing
+
+The release workflow in [`.github/workflows/release.yml`](.github/workflows/release.yml) runs on version tags matching `v*.*.*` and on manual `workflow_dispatch`. It:
+
+1. Runs the `npm run verify` quality gate.
+2. Builds Linux (`.deb`, `.AppImage`), Windows (NSIS installer and portable `.exe`), and macOS (`.dmg`, `.zip`) artifacts on native runners.
+3. Downloads all installer artifacts into a single release job.
+4. Creates a draft GitHub Release with the assets, or uploads to an existing release with `gh release upload --clobber`. Existing-release uploads retry up to 3 times with short backoff so transient GitHub API HTTP 500 errors do not fail an otherwise successful multi-OS build.
+
+The minimal Arabic summary: يبني مسار الإصدار حزم Linux وWindows وmacOS ثم ينشئ مسودة إصدار على GitHub، مع إعادة محاولة رفع الملفات ثلاث مرات عند حدوث أخطاء مؤقتة من واجهة GitHub.
 
 ---
 
-## CI/CD and Deployment
+## CI/CD | التكامل المستمر والنشر
 
-The GitHub Actions workflow is [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml). It runs on pushes and pull requests to `main`, plus manual `workflow_dispatch`.
+| Workflow | Trigger | What it does |
+| :--- | :--- | :--- |
+| [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml) | Push/PR to `main`, manual | Runs backend smoke/API checks, frontend lint/build, uploads the SPA artifact, and optionally deploys the SPA to GitHub Pages when `ENABLE_PAGES=true`. |
+| [`.github/workflows/pages.yml`](.github/workflows/pages.yml) | Push touching `landing/**`, manual | Publishes `landing/` to GitHub Pages as the public showcase page. |
+| [`.github/workflows/release.yml`](.github/workflows/release.yml) | Version tag `v*.*.*`, manual | Runs the full verify gate, builds installers on Linux/Windows/macOS, and creates or updates a draft GitHub Release with retrying asset uploads. |
 
-### Job 1 — `test-and-build-spa`
-
-1. Checks out the repository and sets up Node.js 20 with npm caching.
-2. Installs `backend/` dependencies, runs `node --check backend/server.js`, then the API/SQLite smoke test.
-3. Installs `frontend/` dependencies, runs ESLint, and builds the production SPA.
-4. Adds SPA fallback files (`404.html` and `_redirects`) and uploads `frontend/dist` as the `web-spa-dist` artifact.
-
-The artifact is ready for static hosting on GitHub Pages, Vercel, or Netlify.
-
-### Job 2 — `deploy-pages` (optional)
-
-This job deploys the built SPA to **GitHub Pages** on `main`. It is opt-in:
-
-1. In **Settings → Pages**, set **Source** to **GitHub Actions**.
-2. Create the repository variable `ENABLE_PAGES` with value `true`.
-3. Push to `main` (or run the workflow manually).
-
-The workflow computes the Vite base path automatically for project pages. For a custom domain (served at `/`), set the repository variable `VITE_BASE_PATH` to `/`.
-
-### Hosting elsewhere
-
-- **Vercel / Netlify:** use `frontend/` as the project root, `npm run build` as the build command, and `frontend/dist` as the publish directory. Add a SPA rewrite to `/index.html` (the workflow also emits `_redirects` for Netlify). Set `VITE_API_ORIGIN` to the public backend URL.
-- **Backend:** deploy `backend/` to any Node.js 20+ host with a persistent volume for the SQLite file and covers. Set `USER_DATA_PATH` (or `LIBRARY_DB_PATH`) to that volume, then run `npm start`.
+For GitHub Pages SPA deployment, set **Settings → Pages → Source** to **GitHub Actions** and create the repository variable `ENABLE_PAGES=true`. For the landing showcase, deploy from the `Deploy Landing to GitHub Pages` workflow.
 
 ---
 
-## Repository Layout
+## Database | قاعدة البيانات
+
+Core tables: `books`, `authors`, `book_authors`, `tags`, `book_tags`, `shelves`, `shelf_books`, and `watched_folders`. `books_fts` is an FTS5 virtual table synchronized by triggers. The schema is normalized (3NF) and lives in `backend/db/schema.sql`; do not modify it without planning migration impact for existing databases.
+
+The database file (`backend/data/*.db*`), extracted covers (`backend/covers/*`), and uploaded books (`backend/uploads/*`) are local runtime data and are gitignored. See [docs/02-DATABASE-SCHEMA.md](docs/02-DATABASE-SCHEMA.md) for the full reference.
+
+---
+
+## Repository Layout | هيكل المستودع
 
 ```text
 accessible-ebook-library/
-├── .github/workflows/ci-cd.yml   # CI tests, SPA build artifact, optional Pages deploy
+├── .github/workflows/
+│   ├── ci-cd.yml               # Web SPA tests/build + optional Pages deploy
+│   ├── pages.yml               # Landing showcase deployment
+│   └── release.yml             # Multi-OS desktop build + draft GitHub Release
 ├── backend/
 │   ├── db/
-│   │   ├── database.js           # SQLite connection, schema bootstrap, FTS5 sync, data paths
-│   │   └── schema.sql            # 3NF relational schema
-│   ├── routes/                   # books (upload/file/content/metadata/progress), scan, shelves
-│   ├── scripts/smoke-test.js     # API/schema/FTS/streaming/progress/upload smoke test
-│   ├── services/                 # scanner, metadata parser, chokidar watcher
-│   ├── utils/hof/                # createFormatPipeline registry
+│   │   ├── database.js         # SQLite connection, schema bootstrap, FTS5 sync
+│   │   └── schema.sql          # 3NF relational schema
+│   ├── routes/                 # books, scan, shelves REST endpoints
+│   ├── scripts/smoke-test.js   # API/schema/FTS/streaming/upload smoke test
+│   ├── services/               # scanner, metadata parser, watcher, cover optimizer
+│   ├── utils/hof/              # format pipeline registry
 │   ├── package.json
-│   └── server.js                 # Express API + static SPA serving
+│   └── server.js               # Express API + static SPA serving
+├── build/
+│   ├── icon.png                # Glossy 512×512 application icon
+│   ├── icon.ico                # Windows icon
+│   └── icon.icns               # macOS icon
+├── electron/                   # Main process, preload, tray and native folder picker
 ├── frontend/
-│   ├── public/
+│   ├── public/                 # Local fonts, favicon, mock covers
 │   ├── src/
-│   │   ├── components/           # cards, navbar, accessibility popover, details drawer
-│   │   ├── context/              # accessibility and library/RTL/LTR state
-│   │   ├── hooks/                # PDF renderer, text-to-speech
-│   │   ├── screens/              # route screens + scan/move modals
-│   │   ├── services/api.js       # API client (VITE_API_ORIGIN, uploads, HOF wrappers)
-│   │   └── utils/hof/            # async, collection, keyboard higher-order functions
+│   │   ├── components/         # cards, navbar, reader sidebar, accessibility popover
+│   │   ├── context/            # accessibility and library/RTL/LTR state
+│   │   ├── data/               # daily knowledge reminders
+│   │   ├── hooks/              # PDF outline/render, text-to-speech
+│   │   ├── screens/            # library, shelves, favorites, reader, settings, modals
+│   │   ├── services/api.js     # API client and HOF wrappers
+│   │   └── utils/hof/          # async, collection, keyboard, PDF helpers
 │   ├── package.json
 │   └── vite.config.js
-├── docs/                         # architecture, schema, API, frontend, handbook, HOF
-├── .gitignore                    # excludes desktop packaging + local runtime data
+├── landing/index.html          # Bilingual showcase with OS-aware direct downloads
+├── scripts/
+│   ├── generate-icons.js       # Generates .ico/.icns from build/icon.png
+│   └── verify-all.js           # Root `npm run verify` quality gate
+├── docs/                       # architecture, schema, API, frontend, handbook, HOF
+├── package.json                # Root scripts + electron-builder configuration
 └── README.md
 ```
 
-Local-only desktop files (`electron/`, `release/`, `build/`, `install-desktop-entry.sh`, and installer binaries) are not tracked by Git.
-
 ---
 
-## Features
-
-- **Local-first persistence:** embedded SQLite 3 with FTS5, no external database server.
-- **Flexible local ingestion:** recursive folder scans, `chokidar` live watching, and zero-typing browser uploads for single files, multiple files, or a selected folder's EPUB/PDF files. Native Electron folder-path selection is optional; manual path entry remains an advanced fallback.
-- **SHA-256 deduplication:** file identity is cryptographic (`file_hash` UNIQUE) per NIST FIPS 180-4; skipped duplicates and original files are never deleted.
-- **Reader:** EPUB HTML/accessible text plus PDF.js original-page streaming (`GET /api/books/:id/file`) and accessible text mode; 50%–350% zoom, Fit Width (95vw), TOC, page/scroll progress persistence, TTS, and language-driven RTL/LTR typography.
-- **Accessibility-focused UI:** Warm Archival and Comfort Dark themes, 90%–150% text scaling, dyslexia-friendly font toggle, keyboard arrow paging/focus handling, live-region announcements, and non-drag shelf moves. Tokens target 7:1 text contrast, an 18px minimum `1rem` typography base, and 48×48px targets; manual and automated conformance checks remain incomplete, so see the frontend guide's known gaps.
-- **Library management:** details drawer, metadata editing, five-book shelf tiers, drag/drop plus accessible move modal, and voice search with typed fallback.
-- **Composable data/UI logic:** async cache/retry/fallback, collection pipelines, keyboard navigation, and format parser HOFs documented in [docs/06-HOF-ARCHITECTURE.md](docs/06-HOF-ARCHITECTURE.md).
-
----
-
-## Database (SQLite 3NF + FTS5)
-
-Core tables: `books`, `authors`, `book_authors`, `tags`, `book_tags`, `shelves`, `shelf_books`, and `watched_folders`. `books_fts` is an FTS5 virtual table synchronized by triggers.
-
-The database file (`backend/data/*.db*`) and extracted covers (`backend/covers/*`) are local runtime data and are gitignored. See [docs/02-DATABASE-SCHEMA.md](docs/02-DATABASE-SCHEMA.md) for the full reference.
-
----
-
-## Documentation
+## Documentation | التوثيق
 
 | Document | What it covers |
 | :--- | :--- |
 | [System Architecture & Lifecycle](docs/01-ARCHITECTURE.md) | Process model, startup/shutdown, data paths, ingestion flows, and packaging layout. |
 | [SQLite 3NF & FTS5 Reference](docs/02-DATABASE-SCHEMA.md) | ERD, tables, indexes, triggers, FTS5 behavior, and seeding. |
-| [API & IPC Reference](docs/03-API-AND-IPC-REFERENCE.md) | REST endpoints, request/response shapes, static/SPA serving, and the Electron IPC contract. |
-| [Frontend Developer Guide](docs/04-FRONTEND-GUIDE.md) | Routing, contexts, RTL/LTR behavior, Warm Archival/Comfort Dark tokens, reader zoom/Fit Width, uploads, screens, and API layer. |
-| [Developer Handbook](docs/05-DEVELOPER-HANDBOOK.md) | Setup, workflows, environment variables, debugging, upload/reader guidance, packaging, and troubleshooting. |
-| [HOF Architecture](docs/06-HOF-ARCHITECTURE.md) | Async pipelines, collection/keyboard HOFs, format parser registry, contracts, examples, and extension checklist. |
-
-Some documentation also describes the local-only Electron wrapper; the Web SPA instructions above are the supported path for this repository and its CI/CD.
+| [API & IPC Reference](docs/03-API-AND-IPC-REFERENCE.md) | REST endpoints, request/response shapes, static/SPA serving, and Electron IPC. |
+| [Frontend Developer Guide](docs/04-FRONTEND-GUIDE.md) | Routing, contexts, RTL/LTR behavior, themes, reader features, uploads, screens, and accessibility gaps. |
+| [Developer Handbook](docs/05-DEVELOPER-HANDBOOK.md) | Setup, workflows, environment variables, debugging, packaging, and troubleshooting. |
+| [HOF Architecture](docs/06-HOF-ARCHITECTURE.md) | Async pipelines, collection/keyboard HOFs, parser registry, contracts, and extension checklist. |
 
 ---
 
-## Standards & Compliance
+## Standards & Compliance | المعايير
 
 - **ISO/IEC/IEEE 29148:2018** — requirements engineering.
 - **ISO/IEC/IEEE 42010:2022** — architecture description.
@@ -190,12 +249,6 @@ Some documentation also describes the local-only Electron wrapper; the Web SPA i
 
 ---
 
-## Local-Only Desktop Packaging(The time has not yet come to export it.)
-
-The Electron wrapper and installers are maintained outside this repository's tracked scope. If you build them locally, `npm start`, `npm run dist`, and `install-desktop-entry.sh` at the repository root still work on your machine; their outputs (`release/`, `build/`, `.AppImage`, `.deb`, `.exe`, `.dmg`) are ignored by Git and are never uploaded by CI.
-
----
-
-## License
+## License | الترخيص
 
 Distributed under the **MIT License**. See `LICENSE` for more information.

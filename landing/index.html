@@ -268,17 +268,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
             <!-- Download Buttons -->
             <div class="w-full flex flex-col gap-3 pt-1">
-              <a href="#download" class="lp-teal-btn bg-primary text-on-primary w-full sm:w-auto inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 rounded-full font-label text-label-md shadow-sm transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong">
-                <span class="material-symbols-outlined" style="font-size: 20px;" aria-hidden="true">terminal</span>
-                <span data-design-text-token="label-md">تحميل لنظام Linux (.deb / AppImage)</span>
+              <a id="hero-smart-download" data-smart-download href="https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library-1.0.0.AppImage" class="lp-teal-btn bg-primary text-on-primary w-full sm:w-auto inline-flex items-center justify-center gap-2.5 min-h-[48px] px-6 rounded-full font-label text-label-md shadow-sm transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong">
+                <span id="hero-smart-download-icon" class="material-symbols-outlined" style="font-size: 20px;" aria-hidden="true">terminal</span>
+                <span id="hero-smart-download-label" data-design-text-token="label-md">تحميل لنظام Linux (.AppImage)</span>
               </a>
 
               <div class="flex flex-wrap items-center gap-3">
-                <a href="#download" class="lp-outline-btn inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
+                <a href="https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library%20Setup%201.0.0.exe" data-download="exe" class="lp-outline-btn inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
                   <span class="material-symbols-outlined lp-teal-text" style="font-size: 18px;" aria-hidden="true">desktop_windows</span>
                   <span data-design-text-token="label-md">Windows (.exe)</span>
                 </a>
-                <a href="#download" class="lp-outline-btn inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
+                <a href="https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library-1.0.0-arm64.dmg" data-download="dmg" class="lp-outline-btn inline-flex items-center justify-center gap-2 min-h-[44px] px-5 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
                   <span class="material-symbols-outlined lp-teal-text" style="font-size: 18px;" aria-hidden="true">laptop_mac</span>
                   <span data-design-text-token="label-md">macOS (.dmg)</span>
                 </a>
@@ -474,10 +474,16 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 حزمة .deb لأوبونتو وديبيان، أو ملف .AppImage يعمل مباشرة على جميع التوزيعات.
               </p>
             </div>
-            <a href="#" class="lp-teal-btn bg-primary text-on-primary w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md shadow-sm transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong">
-              <span class="material-symbols-outlined" style="font-size: 18px;" aria-hidden="true">download</span>
-              <span data-design-text-token="label-md">تحميل (.deb / .AppImage)</span>
-            </a>
+            <div class="flex flex-col gap-3">
+              <a href="https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/folio-accessible-library_1.0.0_amd64.deb" data-download="deb" class="lp-teal-btn bg-primary text-on-primary w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md shadow-sm transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-outline-strong">
+                <span class="material-symbols-outlined" style="font-size: 18px;" aria-hidden="true">download</span>
+                <span data-design-text-token="label-md">تحميل .deb (Ubuntu / Debian)</span>
+              </a>
+              <a href="https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library-1.0.0.AppImage" data-download="appimage" class="lp-outline-btn w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
+                <span class="material-symbols-outlined lp-teal-text" style="font-size: 18px;" aria-hidden="true">download</span>
+                <span data-design-text-token="label-md">تحميل .AppImage (جميع التوزيعات)</span>
+              </a>
+            </div>
           </article>
 
           <!-- Windows -->
@@ -494,7 +500,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 مثبّت .exe قياسي متوافق مع Windows 10 و Windows 11 (معمارية 64-bit).
               </p>
             </div>
-            <a href="#" class="lp-outline-btn w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
+            <a href="https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library%20Setup%201.0.0.exe" data-download="exe" class="lp-outline-btn w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
               <span class="material-symbols-outlined lp-teal-text" style="font-size: 18px;" aria-hidden="true">download</span>
               <span data-design-text-token="label-md">تحميل (.exe)</span>
             </a>
@@ -514,7 +520,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
                 صورة قرص .dmg شاملة لمعالجات Apple Silicon و Intel.
               </p>
             </div>
-            <a href="#" class="lp-outline-btn w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
+            <a href="https://github.com/HEM-V8/folio-accessible-library/releases/latest/download/Folio%20Accessible%20Library-1.0.0-arm64.dmg" data-download="dmg" class="lp-outline-btn w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-4 rounded-full font-label text-label-md transition-colors focus-visible:outline focus-visible:outline-4 focus-visible:outline-primary">
               <span class="material-symbols-outlined lp-teal-text" style="font-size: 18px;" aria-hidden="true">download</span>
               <span data-design-text-token="label-md">تحميل (.dmg)</span>
             </a>
@@ -547,15 +553,37 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
   <script>
     (() => {
-      const RELEASES_API = 'https://api.github.com/repos/HEM-V8/folio-accessible-library/releases?per_page=100'
+      const REPO = 'HEM-V8/folio-accessible-library'
+      const GITHUB_ORIGIN = 'https://github.com'
+      const RELEASES_PAGE_URL = `${GITHUB_ORIGIN}/${REPO}/releases/latest`
+      const RELEASES_DOWNLOAD_BASE = `${RELEASES_PAGE_URL}/download`
+      const RELEASES_API = `https://api.github.com/repos/${REPO}/releases?per_page=100`
       const CACHE_KEY = 'folio-download-counter-v1'
-      const CACHE_TTL_MS = 15 * 60 * 1000
       const ASSET_PATTERN = /\.(deb|appimage|exe|dmg)$/i
       const FALLBACK_TEXT = 'v1.0.0 متاح للتحميل'
+      const FALLBACK_URLS = {
+        deb: `${RELEASES_DOWNLOAD_BASE}/folio-accessible-library_1.0.0_amd64.deb`,
+        appimage: `${RELEASES_DOWNLOAD_BASE}/Folio%20Accessible%20Library-1.0.0.AppImage`,
+        exe: `${RELEASES_DOWNLOAD_BASE}/Folio%20Accessible%20Library%20Setup%201.0.0.exe`,
+        dmg: `${RELEASES_DOWNLOAD_BASE}/Folio%20Accessible%20Library-1.0.0-arm64.dmg`,
+      }
+      const ASSET_MATCHERS = {
+        deb: /\.deb$/i,
+        appimage: /\.appimage$/i,
+        exe: /\.exe$/i,
+        dmg: /\.dmg$/i,
+      }
+      const OS_DOWNLOADS = {
+        windows: { asset: 'exe', label: 'تحميل لنظام Windows (.exe)', icon: 'desktop_windows' },
+        macos: { asset: 'dmg', label: 'تحميل لنظام macOS (.dmg)', icon: 'laptop_mac' },
+        linux: { asset: 'appimage', label: 'تحميل لنظام Linux (.AppImage)', icon: 'terminal' },
+      }
       const badge = document.getElementById('hero-download-counter')
       const badgeText = document.getElementById('hero-download-counter-text')
-
-      if (!badge || !badgeText) return
+      const smartLink = document.getElementById('hero-smart-download')
+      const smartLabel = document.getElementById('hero-smart-download-label')
+      const smartIcon = document.getElementById('hero-smart-download-icon')
+      let resolvedUrls = { ...FALLBACK_URLS }
 
       function formatCount(count) {
         try {
@@ -566,11 +594,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       }
 
       function showFallback() {
+        if (!badge || !badgeText) return
         badge.classList.add('is-fallback')
         badgeText.textContent = FALLBACK_TEXT
       }
 
       function showCount(count) {
+        if (!badge || !badgeText) return
         badge.classList.remove('is-fallback')
         badgeText.textContent = `إجمالي التحميلات: ${formatCount(count)}`
       }
@@ -584,8 +614,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             !cached ||
             typeof cached !== 'object' ||
             !Number.isFinite(cached.count) ||
-            cached.count <= 0 ||
-            !Number.isFinite(cached.savedAt)
+            cached.count <= 0
           ) {
             return null
           }
@@ -617,13 +646,105 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         }, 0)
       }
 
-      async function loadDownloadCount() {
-        const cached = readCache()
-        if (cached) {
-          showCount(cached.count)
-          const age = Date.now() - cached.savedAt
-          if (age >= 0 && age < CACHE_TTL_MS) return
+      function normalizeDownloadUrl(value) {
+        if (typeof value !== 'string') return null
+        try {
+          const url = new URL(value)
+          if (url.protocol !== 'https:') return null
+          if (url.hostname !== 'github.com' && !url.hostname.endsWith('.githubusercontent.com')) {
+            return null
+          }
+          return url.href
+        } catch {
+          return null
         }
+      }
+
+      function findAsset(assets, key) {
+        if (!Array.isArray(assets)) return null
+        const candidates = assets.filter(
+          (asset) =>
+            asset &&
+            typeof asset.name === 'string' &&
+            typeof asset.browser_download_url === 'string' &&
+            ASSET_MATCHERS[key].test(asset.name),
+        )
+        if (candidates.length === 0) return null
+        if (key === 'exe') {
+          return candidates.find((asset) => /setup/i.test(asset.name)) || candidates[0]
+        }
+        return candidates[0]
+      }
+
+      function collectLatestAssets(releases) {
+        if (!Array.isArray(releases)) return {}
+        const published = releases.filter(
+          (release) => release && !release.draft && Array.isArray(release.assets),
+        )
+        const ordered = [
+          ...published.filter((release) => !release.prerelease),
+          ...published.filter((release) => release.prerelease),
+        ]
+        const assets = {}
+        Object.keys(ASSET_MATCHERS).forEach((key) => {
+          for (const release of ordered) {
+            const asset = findAsset(release.assets, key)
+            if (!asset) continue
+            const url = normalizeDownloadUrl(asset.browser_download_url)
+            if (url) {
+              assets[key] = url
+              break
+            }
+          }
+        })
+        return assets
+      }
+
+      function detectOS() {
+        const signature = [
+          navigator.userAgentData?.platform || '',
+          navigator.platform || '',
+          navigator.userAgent || '',
+        ].join(' ')
+        if (/android|iphone|ipad|ipod/i.test(signature)) return 'unknown'
+        if (/win/i.test(signature)) return 'windows'
+        if (/mac/i.test(signature)) return 'macos'
+        if (/linux|x11/i.test(signature)) return 'linux'
+        return 'unknown'
+      }
+
+      function updateSmartDownload() {
+        if (!smartLink) return
+        const os = detectOS()
+        const target = OS_DOWNLOADS[os]
+        if (!target) {
+          smartLink.href = RELEASES_PAGE_URL
+          if (smartLabel) smartLabel.textContent = 'عرض جميع إصدارات سطح المكتب'
+          if (smartIcon) smartIcon.textContent = 'download'
+          smartLink.setAttribute('aria-label', 'عرض جميع إصدارات سطح المكتب على GitHub')
+          return
+        }
+        smartLink.href = resolvedUrls[target.asset] || RELEASES_PAGE_URL
+        if (smartLabel) smartLabel.textContent = target.label
+        if (smartIcon) smartIcon.textContent = target.icon
+        smartLink.setAttribute('aria-label', target.label)
+      }
+
+      function applyAssetLinks(urls) {
+        resolvedUrls = { ...urls }
+        Object.keys(ASSET_MATCHERS).forEach((key) => {
+          const href = urls[key] || RELEASES_PAGE_URL
+          document.querySelectorAll(`[data-download="${key}"]`).forEach((link) => {
+            link.href = href
+          })
+        })
+        updateSmartDownload()
+      }
+
+      async function loadDownloadData() {
+        updateSmartDownload()
+        const cached = readCache()
+        if (cached) showCount(cached.count)
 
         try {
           const response = await fetch(RELEASES_API, {
@@ -632,7 +753,9 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             cache: 'no-store',
           })
           if (!response.ok) throw new Error(`HTTP ${response.status}`)
-          const total = sumDownloadCounts(await response.json())
+          const releases = await response.json()
+          applyAssetLinks(collectLatestAssets(releases))
+          const total = sumDownloadCounts(releases)
           if (total > 0) {
             writeCache(total)
             showCount(total)
@@ -640,11 +763,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
             showFallback()
           }
         } catch {
+          applyAssetLinks(FALLBACK_URLS)
           if (!cached) showFallback()
         }
       }
 
-      loadDownloadCount()
+      loadDownloadData()
     })()
   </script>
 
